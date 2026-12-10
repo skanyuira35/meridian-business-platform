@@ -1,0 +1,29 @@
+import { NavLink } from 'react-router-dom'
+import { BarChart3, Boxes, LayoutDashboard, ReceiptText, Settings, ShoppingCart, Store } from 'lucide-react'
+
+const links = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/sales', label: 'Sales', icon: ShoppingCart },
+  { to: '/expenses', label: 'Expenses', icon: ReceiptText },
+  { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
+
+export default function Sidebar() {
+  return (
+    <aside className="sidebar">
+      <div className="brand"><span className="brand-mark"><Store size={19} /></span><span>MERIDIAN</span></div>
+      <div className="workspace-label">WORKSPACE</div>
+      <div className="business-switcher"><span className="business-avatar">N</span><span><strong>My business</strong><small>Retail workspace</small></span><span className="switcher-caret">⌄</span></div>
+      <nav className="nav-list" aria-label="Main navigation">
+        {links.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+      <div className="sidebar-bottom"><div className="help-card"><strong>Make better business decisions.</strong><p>Your numbers, organized in one place.</p></div><div className="profile-row"><span className="profile-avatar">U</span><span><strong>Business owner</strong><small>Free workspace</small></span></div></div>
+    </aside>
+  )
+}

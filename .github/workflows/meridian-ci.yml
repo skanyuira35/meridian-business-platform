@@ -1,3 +1,4 @@
+
 name: MERIDIAN CI
 
 on:
@@ -30,3 +31,11 @@ jobs:
 
       - name: Build MERIDIAN
         run: npm run build
+
+      - name: Verify PWA output
+        run: |
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/pwa-192.svg
+          test -f dist/pwa-512.svg
+          

@@ -1,8 +1,12 @@
+
 import { Route, Routes } from 'react-router-dom'
 import { BarChart3, Boxes, ReceiptText, Settings, ShoppingCart } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Placeholder from './pages/Placeholder'
+import Auth from './pages/Auth'
+import { useAuth } from './contexts/AuthContext'
+import { isSupabaseConfigured } from './lib/Supabase'
 
 const modules = [
   { path: '/inventory', title: 'Inventory', description: 'Add products, track stock levels and monitor purchase and selling prices.', icon: <Boxes size={25} /> },
@@ -13,6 +17,17 @@ const modules = [
 ]
 
 export default function App() {
+  const { user, loading } = useAuth()
+
+  if (isSupabaseConfigured && loading) {
+    return <div className="auth-loading">Loading MERIDIAN...</div>
+  }
+
+  // Keep preview mode available until Supabase credentials are configured.
+  if (isSupabaseConfigured && !user) {
+    return <Auth />
+  }
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -44,4 +59,4 @@ export default function App() {
       </main>
     </div>
   )
-}
+      }

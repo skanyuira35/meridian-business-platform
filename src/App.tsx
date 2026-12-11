@@ -6,7 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Placeholder from './pages/Placeholder'
 import Auth from './pages/Auth'
 import { useAuth } from './contexts/AuthContext'
-import { isSupabaseConfigured } from './lib/Supabase'
+import { isSupabaseConfigured, supabase } from './lib/Supabase'
 
 const modules = [
   { path: '/inventory', title: 'Inventory', description: 'Add products, track stock levels and monitor purchase and selling prices.', icon: <Boxes size={25} /> },
@@ -19,11 +19,20 @@ const modules = [
 export default function App() {
   const { user, loading } = useAuth()
 
+  async function handleSignOut() {
+    if (!supabase) return
+
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      console.error('Sign-out failed:', error.message)
+    }
+  }
+
   if (isSupabaseConfigured && loading) {
     return <div className="auth-loading">Loading MERIDIAN...</div>
   }
 
-  // Keep preview mode available until Supabase credentials are configured.
   if (isSupabaseConfigured && !user) {
     return <Auth />
   }
@@ -36,8 +45,22 @@ export default function App() {
           <span className="mobile-brand">MERIDIAN</span>
           <span className="topbar-label">Business workspace</span>
           <div className="topbar-right">
-            <span className="status-pill"><span /> Preview workspace</span>
-            <span className="topbar-avatar">U</span>
+            <span className="status-pill">
+              <span />
+              {user ? 'Account connected' : 'Preview workspace'}
+            </span>
+            <span className="topbar-avatar" title={user?.email ?? 'Preview user'}>
+              {user?.email?.charAt(0).toUpperCase() ?? 'U'}
+            </span>
+            {user && (
+              <button
+                className="signout-button"
+                type="button"
+                onClick={handleSignOut}
+              >
+                Sign out
+              </button>
+            )}
           </div>
         </header>
         <div className="page-content">
@@ -59,4 +82,4 @@ export default function App() {
       </main>
     </div>
   )
-      }
+}

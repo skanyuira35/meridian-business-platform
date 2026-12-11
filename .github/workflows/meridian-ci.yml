@@ -32,8 +32,8 @@ jobs:
       - name: Build MERIDIAN
         run: npm run build
         env:
-            VITE_SUPABASE_URL:https: //azvsveuautqehaxodruw.supabase.co/rest/v1/
-            VITE_SUPABASE_ANON_KEY: sb_publishable_ctZ8Nl01KnJJCwkrPWtTww_h5_G977_
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Verify PWA output
         run: |

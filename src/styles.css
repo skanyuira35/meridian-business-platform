@@ -178,3 +178,24 @@
     font-size: 24px;
   }
 }
+
+.signout-button {
+  border: 1px solid #e1e6ee;
+  background: #fff;
+  color: #52647d;
+  border-radius: 7px;
+  padding: 7px 11px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.signout-button:hover {
+  background: #f3f5f8;
+}
+
+@media (max-width: 480px) {
+  .signout-button {
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+}

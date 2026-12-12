@@ -111,7 +111,7 @@ export default function App() {
   }
 
   if (isSupabaseConfigured && loading) {
-    return <div className="auth-loading">Loading MERIDIAN...</div>
+    return <div className="auth-loading">Loading Sena Krest Maven...</div>
   }
 
   if (isSupabaseConfigured && !user) {
@@ -150,7 +150,7 @@ export default function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <span className="mobile-brand">MERIDIAN</span>
+          <span className="mobile-brand">SKM</span>
           <span className="topbar-label">Business workspace</span>
 
           <div className="topbar-right">
@@ -199,10 +199,10 @@ export default function App() {
         </div>
 
         <footer className="app-footer">
-          <span>MERIDIAN © 2026</span>
+          <span>SENA KREST MAVEN © 2026</span>
           <span>Business, in view.</span>
         </footer>
       </main>
     </div>
   )
-    }
+}

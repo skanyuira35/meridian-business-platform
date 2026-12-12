@@ -1,23 +1,104 @@
 
+import { useCallback, useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { BarChart3, Boxes, ReceiptText, Settings, ShoppingCart } from 'lucide-react'
+import {
+  BarChart3,
+  Boxes,
+  ReceiptText,
+  Settings,
+  ShoppingCart,
+} from 'lucide-react'
+
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Placeholder from './pages/Placeholder'
 import Auth from './pages/Auth'
+import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured, supabase } from './lib/Supabase'
 
+interface CurrentBusiness {
+  id: string
+  name: string
+  business_type: string
+  country_code: string
+  currency_code: string
+  timezone: string
+}
+
 const modules = [
-  { path: '/inventory', title: 'Inventory', description: 'Add products, track stock levels and monitor purchase and selling prices.', icon: <Boxes size={25} /> },
-  { path: '/sales', title: 'Sales', description: 'Record customer purchases and keep sales activity organized.', icon: <ShoppingCart size={25} /> },
-  { path: '/expenses', title: 'Expenses', description: 'Record operating costs and understand where business money goes.', icon: <ReceiptText size={25} /> },
-  { path: '/reports', title: 'Reports', description: 'Understand sales, stock movement and business performance.', icon: <BarChart3 size={25} /> },
-  { path: '/settings', title: 'Settings', description: 'Configure your business profile, country, currency and preferences.', icon: <Settings size={25} /> },
+  {
+    path: '/inventory',
+    title: 'Inventory',
+    description: 'Add products, track stock levels and monitor purchase and selling prices.',
+    icon: <Boxes size={25} />,
+  },
+  {
+    path: '/sales',
+    title: 'Sales',
+    description: 'Record customer purchases and keep sales activity organized.',
+    icon: <ShoppingCart size={25} />,
+  },
+  {
+    path: '/expenses',
+    title: 'Expenses',
+    description: 'Record operating costs and understand where business money goes.',
+    icon: <ReceiptText size={25} />,
+  },
+  {
+    path: '/reports',
+    title: 'Reports',
+    description: 'Understand sales, stock movement and business performance.',
+    icon: <BarChart3 size={25} />,
+  },
+  {
+    path: '/settings',
+    title: 'Settings',
+    description: 'Configure your business profile, country, currency and preferences.',
+    icon: <Settings size={25} />,
+  },
 ]
 
 export default function App() {
   const { user, loading } = useAuth()
+
+  const [business, setBusiness] = useState<CurrentBusiness | null>(null)
+  const [businessLoading, setBusinessLoading] = useState(false)
+  const [businessError, setBusinessError] = useState('')
+
+  const loadBusiness = useCallback(async () => {
+    if (!supabase || !user) return
+
+    setBusinessLoading(true)
+    setBusinessError('')
+
+    const { data, error } = await supabase
+      .from('businesses')
+      .select('id, name, business_type, country_code, currency_code, timezone')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+
+    if (error) {
+      setBusinessError(error.message)
+      setBusiness(null)
+    } else {
+      setBusiness(data)
+    }
+
+    setBusinessLoading(false)
+  }, [user])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user) {
+      setBusiness(null)
+      setBusinessLoading(false)
+      setBusinessError('')
+      return
+    }
+
+    void loadBusiness()
+  }, [user, loadBusiness])
 
   async function handleSignOut() {
     if (!supabase) return
@@ -37,21 +118,54 @@ export default function App() {
     return <Auth />
   }
 
+  if (isSupabaseConfigured && user && businessLoading) {
+    return (
+      <div className="auth-loading">
+        Preparing your business workspace...
+      </div>
+    )
+  }
+
+  if (isSupabaseConfigured && user && businessError) {
+    return (
+      <main className="business-check-error">
+        <h1>We couldn't load your workspace.</h1>
+        <p>{businessError}</p>
+        <button type="button" onClick={() => void loadBusiness()}>
+          Try again
+        </button>
+      </main>
+    )
+  }
+
+  if (isSupabaseConfigured && user && !business) {
+    return (
+      <BusinessOnboarding onBusinessCreated={loadBusiness} />
+    )
+  }
+
   return (
     <div className="app-shell">
       <Sidebar />
+
       <main className="main-area">
         <header className="topbar">
           <span className="mobile-brand">MERIDIAN</span>
           <span className="topbar-label">Business workspace</span>
+
           <div className="topbar-right">
             <span className="status-pill">
               <span />
               {user ? 'Account connected' : 'Preview workspace'}
             </span>
-            <span className="topbar-avatar" title={user?.email ?? 'Preview user'}>
+
+            <span
+              className="topbar-avatar"
+              title={user?.email ?? 'Preview user'}
+            >
               {user?.email?.charAt(0).toUpperCase() ?? 'U'}
             </span>
+
             {user && (
               <button
                 className="signout-button"
@@ -63,18 +177,27 @@ export default function App() {
             )}
           </div>
         </header>
+
         <div className="page-content">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+
             {modules.map((module) => (
               <Route
                 key={module.path}
                 path={module.path}
-                element={<Placeholder title={module.title} description={module.description} icon={module.icon} />}
+                element={
+                  <Placeholder
+                    title={module.title}
+                    description={module.description}
+                    icon={module.icon}
+                  />
+                }
               />
             ))}
           </Routes>
         </div>
+
         <footer className="app-footer">
           <span>MERIDIAN © 2026</span>
           <span>Business, in view.</span>
@@ -82,4 +205,4 @@ export default function App() {
       </main>
     </div>
   )
-}
+    }

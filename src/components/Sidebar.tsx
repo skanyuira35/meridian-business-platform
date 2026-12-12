@@ -7,6 +7,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  ShoppingBasket,
   ShoppingCart,
   Store,
   Users,
@@ -17,6 +18,7 @@ const links = [
   { to: '/catalogue', label: 'Products & Services', icon: Package },
   { to: '/customers-suppliers', label: 'Customers & Suppliers', icon: Users },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/purchases', label: 'Purchases & Plans', icon: ShoppingBasket },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
@@ -76,4 +78,4 @@ export default function Sidebar() {
       </div>
     </aside>
   )
-}
+            }

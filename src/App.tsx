@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard'
 import Catalogue from './pages/Catalogue'
 import CustomersSuppliers from './pages/CustomersSuppliers'
 import Inventory from './pages/Inventory'
+import Purchases from './pages/Purchases'
 import Placeholder from './pages/Placeholder'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
@@ -193,7 +194,20 @@ export default function App() {
                 )
               }
             />
-
+<Route
+  path="/purchases"
+  element={
+    business ? (
+      <Purchases business={business} />
+    ) : (
+      <Placeholder
+        title="Purchases & Plans"
+        description="Plan purchases, manage supplier orders and track incoming stock."
+        icon={<ShoppingCart size={25} />}
+      />
+    )
+  }
+/>
             <Route
               path="/catalogue"
               element={

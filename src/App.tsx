@@ -11,6 +11,7 @@ import {
 
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
+import Catalogue from './pages/Catalogue'
 import Placeholder from './pages/Placeholder'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
@@ -182,6 +183,21 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
 
+            <Route
+              path="/catalogue"
+              element={
+                business ? (
+                  <Catalogue business={business} />
+                ) : (
+                  <Placeholder
+                    title="Products & Services"
+                    description="Manage your business products, services, categories and prices."
+                    icon={<Boxes size={25} />}
+                  />
+                )
+              }
+            />
+
             {modules.map((module) => (
               <Route
                 key={module.path}
@@ -205,4 +221,4 @@ export default function App() {
       </main>
     </div>
   )
-}
+      }

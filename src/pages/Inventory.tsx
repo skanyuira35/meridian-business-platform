@@ -767,50 +767,25 @@ export default function Inventory({
       </section>
       
 
-      {showMovementDialog && (
+      {movementDialog && selectedProduct && (
         <div className="catalogue-dialog-backdrop">
           <div className="catalogue-dialog">
             <div className="catalogue-dialog-header">
               <div>
                 <h2>Record stock movement</h2>
-                <p>
-                  Update stock for a physical product.
-                </p>
+                <p>{selectedProduct.name}</p>
               </div>
               <button
                 type="button"
                 className="catalogue-icon-button"
-                onClick={() => setShowMovementDialog(false)}
+                onClick={() => setMovementDialog(false)}
                 aria-label="Close"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form className="catalogue-form" onSubmit={handleMovementSubmit}>
-              <label>
-                Product
-                <select
-                  value={stockForm.catalog_item_id}
-                  onChange={(event) =>
-                    setStockForm({
-                      ...stockForm,
-                      catalog_item_id: event.target.value,
-                    })
-                  }
-                  required
-                >
-                  <option value="">Select product</option>
-                  {products
-                    .filter((product) => product.is_active)
-                    .map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-
+            <form className="catalogue-form" onSubmit={saveMovement}>
               <label>
                 Movement type
                 <select
@@ -851,7 +826,7 @@ export default function Inventory({
                 stockForm.movement_type === 'received' ||
                 stockForm.movement_type === 'adjustment_in') && (
                 <label>
-                  Unit cost ({currency_code})
+                  Unit cost ({business.currency_code})
                   <input
                     type="number"
                     min="0"
@@ -864,7 +839,6 @@ export default function Inventory({
                       })
                     }
                     required={stockForm.movement_type === 'opening'}
-                    placeholder="Optional for this movement"
                   />
                 </label>
               )}
@@ -880,7 +854,6 @@ export default function Inventory({
                     })
                   }
                   rows={3}
-                  placeholder="Optional notes about this movement"
                 />
               </label>
 
@@ -890,7 +863,7 @@ export default function Inventory({
                 <button
                   type="button"
                   className="catalogue-button catalogue-button-secondary"
-                  onClick={() => setShowMovementDialog(false)}
+                  onClick={() => setMovementDialog(false)}
                   disabled={saving}
                 >
                   Cancel
@@ -908,54 +881,33 @@ export default function Inventory({
         </div>
       )}
 
-      {showReorderDialog && (
+      {reorderDialog && selectedProduct && (
         <div className="catalogue-dialog-backdrop">
           <div className="catalogue-dialog">
             <div className="catalogue-dialog-header">
               <div>
                 <h2>Set reorder level</h2>
-                <p>
-                  Choose the quantity at which this product should be flagged
-                  as low stock.
-                </p>
+                <p>{selectedProduct.name}</p>
               </div>
               <button
                 type="button"
                 className="catalogue-icon-button"
-                onClick={() => setShowReorderDialog(false)}
+                onClick={() => setReorderDialog(false)}
                 aria-label="Close"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form className="catalogue-form" onSubmit={handleReorderSubmit}>
-              <label>
-                Product
-                <select
-                  value={reorderProductId}
-                  onChange={(event) => setReorderProductId(event.target.value)}
-                  required
-                >
-                  <option value="">Select product</option>
-                  {products
-                    .filter((product) => product.is_active)
-                    .map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-
+            <form className="catalogue-form" onSubmit={saveReorderLevel}>
               <label>
                 Reorder level
                 <input
                   type="number"
                   min="0"
                   step="0.0001"
-                  value={reorderLevel}
-                  onChange={(event) => setReorderLevel(event.target.value)}
+                  value={reorderValue}
+                  onChange={(event) => setReorderValue(event.target.value)}
                   placeholder="Leave empty to clear the alert"
                 />
               </label>
@@ -966,7 +918,7 @@ export default function Inventory({
                 <button
                   type="button"
                   className="catalogue-button catalogue-button-secondary"
-                  onClick={() => setShowReorderDialog(false)}
+                  onClick={() => setReorderDialog(false)}
                   disabled={saving}
                 >
                   Cancel

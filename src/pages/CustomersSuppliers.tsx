@@ -1,4 +1,4 @@
-
+import Inventory from './pages/Inventory'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Archive,

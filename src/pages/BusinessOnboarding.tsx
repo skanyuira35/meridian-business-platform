@@ -61,23 +61,23 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
   const countryTimeZones = getCountryTimeZones(countryCode)
 
   function handleCountryChange(code: string) {
-  const country = countryOptions.find(item => item.code === code)
-  const zones = getCountryTimeZones(code)
+    const country = countryOptions.find(item => item.code === code)
+    const zones = getCountryTimeZones(code)
 
-  setCountryCode(code)
+    setCountryCode(code)
 
-  if (country?.currency.length) {
-    setCurrencyCode(country.currency[0].trim().toUpperCase())
-  }
+    if (country?.currency.length) {
+      setCurrencyCode(country.currency[0].trim().toUpperCase())
+    }
 
-  if (zones.length > 0) {
-    const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const matchingZone = zones.find(zone => zone.name === browserTimeZone)
+    if (zones.length > 0) {
+      const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+      const matchingZone = zones.find(zone => zone.name === browserTimeZone)
 
-    setTimezone(matchingZone?.name || zones[0].name)
-  } else {
-    setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
-  }
+      setTimezone(matchingZone?.name || zones[0].name)
+    } else {
+      setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -127,7 +127,7 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
           <span className="onboarding-brand-mark">
             <Building2 size={21} />
           </span>
-          <span>MERIDIAN</span>
+          <span>SENA KREST MAVEN</span>
         </div>
 
         <p className="onboarding-eyebrow">BUSINESS, IN VIEW.</p>
@@ -287,4 +287,4 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
       </section>
     </main>
   )
-        }
+}

@@ -6,6 +6,7 @@ import {
   CreditCard,
   PackagePlus,
   ShoppingBag,
+  ShoppingCart,
   Wallet,
   Users,
 } from 'lucide-react'
@@ -57,6 +58,16 @@ export default function Dashboard() {
           <Link to="/customers-suppliers" className="quick-action">
             <span className="quick-icon purple"><Users size={18}/></span>
             <span><strong>Manage customers & suppliers</strong><small>Keep your business contacts organized</small></span>
+            <ArrowUpRight size={16}/>
+          </Link>
+          <Link to="/inventory" className="quick-action">
+            <span className="quick-icon green"><Boxes size={18}/></span>
+            <span><strong>Manage inventory</strong><small>Monitor stock and stock movements</small></span>
+            <ArrowUpRight size={16}/>
+          </Link>
+          <Link to="/purchases" className="quick-action">
+            <span className="quick-icon purple"><ShoppingCart size={18}/></span>
+            <span><strong>Purchases & Plans</strong><small>Plan purchases and manage supplier orders</small></span>
             <ArrowUpRight size={16}/>
           </Link>
           <Link to="/sales" className="quick-action">

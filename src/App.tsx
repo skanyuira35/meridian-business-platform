@@ -64,7 +64,7 @@ const modules = [
 export default function App() {
   const { user, loading } = useAuth()
 
-  const [business, setBusiness] = useState&lt;CurrentBusiness | null>(null)
+  const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')
 

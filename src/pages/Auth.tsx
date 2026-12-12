@@ -37,7 +37,7 @@ export default function Auth() {
         if (error) throw error
 
         if (data.session) {
-          setMessage('Account created successfully. Welcome to MERIDIAN!')
+          setMessage('Account created successfully. Welcome to Sena Krest Maven!')
         } else {
           setMessage('Account created. Check your email for the confirmation link.')
         }
@@ -60,8 +60,8 @@ export default function Auth() {
     <main className="auth-page">
       <section className="auth-card">
         <div className="auth-brand">
-          <span className="auth-brand-mark">M</span>
-          <span>MERIDIAN</span>
+          <span className="auth-brand-mark">SKM</span>
+          <span>SENA KREST MAVEN</span>
         </div>
 
         <p className="auth-eyebrow">BUSINESS, IN VIEW.</p>
@@ -73,7 +73,7 @@ export default function Auth() {
         <p className="auth-description">
           {mode === 'signin'
             ? 'Sign in to access your business workspace.'
-            : 'Start managing your business with MERIDIAN.'}
+            : 'Start managing your business with Sena Krest Maven.'}
         </p>
 
         <form onSubmit={handleSubmit}>
@@ -127,8 +127,8 @@ export default function Auth() {
           </button>
         </p>
 
-        <p className="auth-footer">MERIDIAN © 2026</p>
+        <p className="auth-footer">SENA KREST MAVEN © 2026</p>
       </section>
     </main>
   )
-      }
+}

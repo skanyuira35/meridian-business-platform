@@ -459,14 +459,6 @@ export default function Inventory({
     await loadData()
   }
 
-  const selectedStock = selectedProduct
-    ? stockByProduct.get(selectedProduct.id)
-    : undefined
-
-  const selectedHasHistory = selectedProduct
-    ? (movementCounts.get(selectedProduct.id) ?? 0) > 0
-    : false
-
   const recentMovements = movements.slice(0, 12)
 
   return (
@@ -751,7 +743,7 @@ export default function Inventory({
                         <td>
                           {movement.unit_cost_minor === null
                             ? '—'
-                            : formatMoney(movement.unit_cost_minor)}
+                            : formatMoney(movement.unit_cost_minor, business.currency_code)
                         </td>
                         <td>
                           {new Date(movement.created_at).toLocaleString()}

@@ -1,5 +1,14 @@
 
-import { ArrowUpRight, Boxes, ClipboardList, CreditCard, PackagePlus, ShoppingBag, Wallet } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Boxes,
+  ClipboardList,
+  CreditCard,
+  PackagePlus,
+  ShoppingBag,
+  Wallet,
+  Users,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StatCard from '../components/StatCard'
 
@@ -43,6 +52,11 @@ export default function Dashboard() {
           <Link to="/catalogue" className="quick-action">
             <span className="quick-icon purple"><PackagePlus size={18}/></span>
             <span><strong>Add a product or service</strong><small>Manage your business catalogue</small></span>
+            <ArrowUpRight size={16}/>
+          </Link>
+          <Link to="/customers-suppliers" className="quick-action">
+            <span className="quick-icon purple"><Users size={18}/></span>
+            <span><strong>Manage customers & suppliers</strong><small>Keep your business contacts organized</small></span>
             <ArrowUpRight size={16}/>
           </Link>
           <Link to="/sales" className="quick-action">

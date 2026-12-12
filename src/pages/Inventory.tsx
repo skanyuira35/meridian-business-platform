@@ -695,6 +695,7 @@ export default function Inventory({
         )}
       </section>
 
+      
       <section className="catalogue-panel">
         <div className="category-panel">
           <div className="catalogue-section-heading">
@@ -705,7 +706,9 @@ export default function Inventory({
           </div>
 
           {loading ? (
-            <div className="catalogue-empty">Loading movement history…</div>
+            <div className="catalogue-empty">
+              Loading movement history…
+            </div>
           ) : recentMovements.length === 0 ? (
             <div className="catalogue-empty">
               <span className="catalogue-empty-icon">
@@ -722,53 +725,47 @@ export default function Inventory({
                     <th>Product</th>
                     <th>Movement</th>
                     <th>Quantity</th>
-        <th>After</th>
+                    <th>Before</th>
+                    <th>After</th>
                     <th>Unit cost</th>
                     <th>Date</th>
                   </tr>
                 </thead>
-                                <tbody>
-                  {movements.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="catalogue-empty">
-                        No stock movements recorded yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    movements.map((movement) => {
-                      const product = products.find(
-                        (item) => item.id === movement.catalog_item_id
-                      )
+                <tbody>
+                  {recentMovements.map((movement) => {
+                    const product = products.find(
+                      (item) => item.id === movement.catalog_item_id
+                    )
 
-                      return (
-                        <tr key={movement.id}>
-                          <td>
-                            <strong>
-                              {product?.name ?? 'Unknown product'}
-                            </strong>
-                          </td>
-                          <td>{movementLabel(movement.movement_type)}</td>
-                          <td>{formatQuantity(movement.quantity)}</td>
-                          <td>{formatQuantity(movement.quantity_before)}</td>
-                          <td>{formatQuantity(movement.quantity_after)}</td>
-                          <td>
-                            {movement.unit_cost_minor === null
-                              ? '—'
-                              : formatMoney(movement.unit_cost_minor)}
-                          </td>
-                          <td>
-                            {new Date(movement.created_at).toLocaleString()}
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
+                    return (
+                      <tr key={movement.id}>
+                        <td>
+                          <strong>
+                            {product?.name ?? 'Unknown product'}
+                          </strong>
+                        </td>
+                        <td>{movementLabel(movement.movement_type)}</td>
+                        <td>{formatQuantity(movement.quantity)}</td>
+                        <td>{formatQuantity(movement.quantity_before)}</td>
+                        <td>{formatQuantity(movement.quantity_after)}</td>
+                        <td>
+                          {movement.unit_cost_minor === null
+                            ? '—'
+                            : formatMoney(movement.unit_cost_minor)}
+                        </td>
+                        <td>
+                          {new Date(movement.created_at).toLocaleString()}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
-          </section>
+          )}
         </div>
-      )}
+      </section>
+      
 
       {showMovementDialog && (
         <div className="catalogue-dialog-backdrop">

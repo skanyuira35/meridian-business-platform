@@ -31,12 +31,6 @@ interface CurrentBusiness {
 
 const modules = [
   {
-    path: '/inventory',
-    title: 'Inventory',
-    description: 'Add products, track stock levels and monitor purchase and selling prices.',
-    icon: <Boxes size={25} />,
-  },
-  {
     path: '/sales',
     title: 'Sales',
     description: 'Record customer purchases and keep sales activity organized.',
@@ -186,6 +180,21 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
 
             <Route
+              path="/inventory"
+              element={
+                business ? (
+                  <Inventory business={business} />
+                ) : (
+                  <Placeholder
+                    title="Inventory"
+                    description="Track stock levels, movements and reorder levels."
+                    icon={<Boxes size={25} />}
+                  />
+                )
+              }
+            />
+
+            <Route
               path="/catalogue"
               element={
                 business ? (
@@ -238,5 +247,4 @@ export default function App() {
       </main>
     </div>
   )
-  }
-  
+}

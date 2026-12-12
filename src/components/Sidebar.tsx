@@ -9,11 +9,13 @@ import {
   Settings,
   ShoppingCart,
   Store,
+  Users,
 } from 'lucide-react'
 
 const links = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/catalogue', label: 'Products & Services', icon: Package },
+  { to: '/customers-suppliers', label: 'Customers & Suppliers', icon: Users },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },

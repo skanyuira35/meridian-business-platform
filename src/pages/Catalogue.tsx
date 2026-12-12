@@ -756,33 +756,330 @@ export default function Catalogue({
 
         </div>
 
-        <div className="category-list">
+        
+<div className="category-list">
+  {categories
+    .filter((category) =>
+      showArchived ? !category.is_active : category.is_active,
+    )
+    .map((category) => (
+      <div className="category-row" key={category.id}>
+        <span className="category-kind">
+          {category.item_type === 'product' ? 'P' : 'S'}
+        </span>
 
-          {categories
-            .filter((category) =>
-              showArchived
-                ? !category.is_active
-                : category.is_active,
-            )
-            .map((category) => (
-              <div className="category-row" key={category.id}>
+        <span className="category-copy">
+          <strong>{category.name}</strong>
+          <small>
+            {category.item_type === 'product'
+              ? 'Product category'
+              : 'Service category'}
+          </small>
+        </span>
 
-                <span className="category-kind">
-                  {category.item_type === 'product' ? 'P' : 'S'}
-                </span>
+        {canManage && (
+          <div className="catalogue-actions">
+            {category.is_active && (
+              <button
+                type="button"
+                title="Edit category"
+                onClick={() => openEditCategory(category)}
+              >
+                <Edit3 size={15} />
+              </button>
+            )}
 
-                <span className="category-copy">
-                  <strong>{category.name}</strong>
-                  <small>
-                    {category.item_type === 'product'
-                      ? 'Product category'
-                      : 'Service category'}
-                  </small>
-                </span>
+            {category.is_active && (
+              <button
+                type="button"
+                title="Archive category"
+                onClick={() => void archiveCategory(category)}
+              >
+                <Archive size={15} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    ))}
 
-                {canManage && (
-                  <div className="catalogue-actions">
+  {categories.filter((category) =>
+    showArchived ? !category.is_active : category.is_active,
+  ).length === 0 && (
+    <p className="catalogue-empty">
+      No categories yet. Add one to organise your catalogue.
+    </p>
+  )}
+</div>
+</section>
 
-                    {category.is_active && (
-                      <button
- 
+{itemDialog && (
+  <div className="catalogue-dialog-backdrop">
+    <section className="catalogue-dialog">
+      <div className="catalogue-section-heading">
+        <div>
+          <h2>{editingItem ? 'Edit item' : 'Add catalogue item'}</h2>
+          <p>Enter the details for this product or service.</p>
+        </div>
+        <button
+          type="button"
+          className="catalogue-close"
+          onClick={() => setItemDialog(false)}
+          aria-label="Close dialog"
+        >
+          <X size={19} />
+        </button>
+      </div>
+
+      <form className="catalogue-form" onSubmit={saveItem}>
+        <label>
+          Item type
+          <select
+            value={itemForm.item_type}
+            disabled={!!editingItem}
+            onChange={(event) =>
+              setItemForm((prev) => ({
+                ...prev,
+                item_type: event.target.value as 'product' | 'service',
+                category_id: '',
+              }))
+            }
+          >
+            <option value="product">Product</option>
+            <option value="service">Service</option>
+          </select>
+        </label>
+
+        <label>
+          Name *
+          <input
+            required
+            maxLength={160}
+            value={itemForm.name}
+            onChange={(event) =>
+              setItemForm((prev) => ({ ...prev, name: event.target.value }))
+            }
+            placeholder="e.g. Bottled water"
+          />
+        </label>
+
+        <label>
+          Category
+          <select
+            value={itemForm.category_id}
+            onChange={(event) =>
+              setItemForm((prev) => ({
+                ...prev,
+                category_id: event.target.value,
+              }))
+            }
+          >
+            <option value="">Uncategorised</option>
+            {activeCategories
+              .filter((category) => category.item_type === itemForm.item_type)
+              .map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+          </select>
+        </label>
+
+        <label>
+          Description
+          <textarea
+            value={itemForm.description}
+            onChange={(event) =>
+              setItemForm((prev) => ({
+                ...prev,
+                description: event.target.value,
+              }))
+            }
+            placeholder="Optional description"
+          />
+        </label>
+
+        <div className="catalogue-form-grid">
+          <label>
+            SKU
+            <input
+              value={itemForm.sku}
+              onChange={(event) =>
+                setItemForm((prev) => ({ ...prev, sku: event.target.value }))
+              }
+              placeholder="Optional"
+            />
+          </label>
+
+          <label>
+            Barcode
+            <input
+              value={itemForm.barcode}
+              onChange={(event) =>
+                setItemForm((prev) => ({
+                  ...prev,
+                  barcode: event.target.value,
+                }))
+              }
+              placeholder="Optional"
+            />
+          </label>
+        </div>
+
+        <label>
+          Unit label *
+          <input
+            required
+            maxLength={40}
+            value={itemForm.unit_label}
+            onChange={(event) =>
+              setItemForm((prev) => ({
+                ...prev,
+                unit_label: event.target.value,
+              }))
+            }
+            placeholder="e.g. piece, hour, service"
+          />
+        </label>
+
+        <div className="catalogue-form-grid">
+          <label>
+            Purchase cost ({business.currency_code})
+            <input
+              inputMode="decimal"
+              value={itemForm.purchase_price}
+              onChange={(event) =>
+                setItemForm((prev) => ({
+                  ...prev,
+                  purchase_price: event.target.value,
+                }))
+              }
+              placeholder="Optional"
+            />
+          </label>
+
+          <label>
+            Selling price ({business.currency_code}) *
+            <input
+              required
+              inputMode="decimal"
+              value={itemForm.selling_price}
+              onChange={(event) =>
+                setItemForm((prev) => ({
+                  ...prev,
+                  selling_price: event.target.value,
+                }))
+              }
+              placeholder="0.00"
+            />
+          </label>
+        </div>
+
+        <div className="catalogue-dialog-actions">
+          <button
+            type="button"
+            className="outline-button"
+            onClick={() => setItemDialog(false)}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button className="primary-button" type="submit" disabled={saving}>
+            {saving ? 'Saving…' : editingItem ? 'Save changes' : 'Add item'}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+)}
+
+{categoryDialog && (
+  <div className="catalogue-dialog-backdrop">
+    <section className="catalogue-dialog">
+      <div className="catalogue-section-heading">
+        <div>
+          <h2>{editingCategory ? 'Edit category' : 'Add category'}</h2>
+          <p>Organise your products or services.</p>
+        </div>
+        <button
+          type="button"
+          className="catalogue-close"
+          onClick={() => setCategoryDialog(false)}
+          aria-label="Close dialog"
+        >
+          <X size={19} />
+        </button>
+      </div>
+
+      <form className="catalogue-form" onSubmit={saveCategory}>
+        <label>
+          Category type
+          <select
+            value={categoryForm.item_type}
+            disabled={!!editingCategory}
+            onChange={(event) =>
+              setCategoryForm((prev) => ({
+                ...prev,
+                item_type: event.target.value as 'product' | 'service',
+              }))
+            }
+          >
+            <option value="product">Product</option>
+            <option value="service">Service</option>
+          </select>
+        </label>
+
+        <label>
+          Category name *
+          <input
+            required
+            maxLength={100}
+            value={categoryForm.name}
+            onChange={(event) =>
+              setCategoryForm((prev) => ({
+                ...prev,
+                name: event.target.value,
+              }))
+            }
+            placeholder="e.g. Beverages"
+          />
+        </label>
+
+        <label>
+          Description
+          <textarea
+            value={categoryForm.description}
+            onChange={(event) =>
+              setCategoryForm((prev) => ({
+                ...prev,
+                description: event.target.value,
+              }))
+            }
+            placeholder="Optional description"
+          />
+        </label>
+
+        <div className="catalogue-dialog-actions">
+          <button
+            type="button"
+            className="outline-button"
+            onClick={() => setCategoryDialog(false)}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button className="primary-button" type="submit" disabled={saving}>
+            {saving
+              ? 'Saving…'
+              : editingCategory
+                ? 'Save changes'
+                : 'Add category'}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+)}
+</div>
+)
+    }

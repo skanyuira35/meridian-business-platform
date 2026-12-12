@@ -1,9 +1,19 @@
 
 import { NavLink } from 'react-router-dom'
-import { BarChart3, Boxes, LayoutDashboard, ReceiptText, Settings, ShoppingCart, Store } from 'lucide-react'
+import {
+  BarChart3,
+  Boxes,
+  LayoutDashboard,
+  Package,
+  ReceiptText,
+  Settings,
+  ShoppingCart,
+  Store,
+} from 'lucide-react'
 
 const links = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/catalogue', label: 'Products & Services', icon: Package },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },

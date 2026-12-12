@@ -749,3 +749,187 @@ export default function CustomersSuppliers({
 
               <div className="catalogue-form-grid">
     
+
+                <label>
+                  <span><Phone size={14} /> Phone number</span>
+                  <input
+                    type="tel"
+                    maxLength={40}
+                    value={form.phone}
+                    onChange={(event) =>
+                      updateForm('phone', event.target.value)
+                    }
+                    placeholder="Primary phone"
+                  />
+                </label>
+
+                <label>
+                  Alternative phone
+                  <input
+                    type="tel"
+                    maxLength={40}
+                    value={form.alternate_phone}
+                    onChange={(event) =>
+                      updateForm('alternate_phone', event.target.value)
+                    }
+                    placeholder="Optional"
+                  />
+                </label>
+              </div>
+
+              <label>
+                <span><Mail size={14} /> Email address</span>
+                <input
+                  type="email"
+                  maxLength={254}
+                  value={form.email}
+                  onChange={(event) =>
+                    updateForm('email', event.target.value)
+                  }
+                  placeholder="name@example.com"
+                />
+              </label>
+
+              <div className="contact-form-section">
+                <h3>
+                  <MapPin size={15} /> Address
+                </h3>
+              </div>
+
+              <label>
+                Address line 1
+                <input
+                  maxLength={200}
+                  value={form.address_line1}
+                  onChange={(event) =>
+                    updateForm('address_line1', event.target.value)
+                  }
+                  placeholder="Street, building or area"
+                />
+              </label>
+
+              <label>
+                Address line 2
+                <input
+                  maxLength={200}
+                  value={form.address_line2}
+                  onChange={(event) =>
+                    updateForm('address_line2', event.target.value)
+                  }
+                  placeholder="Additional address details"
+                />
+              </label>
+
+              <div className="catalogue-form-grid">
+                <label>
+                  City / Town
+                  <input
+                    maxLength={100}
+                    value={form.city}
+                    onChange={(event) =>
+                      updateForm('city', event.target.value)
+                    }
+                  />
+                </label>
+
+                <label>
+                  State / County / Region
+                  <input
+                    maxLength={100}
+                    value={form.region}
+                    onChange={(event) =>
+                      updateForm('region', event.target.value)
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="catalogue-form-grid">
+                <label>
+                  Postal code
+                  <input
+                    maxLength={30}
+                    value={form.postal_code}
+                    onChange={(event) =>
+                      updateForm('postal_code', event.target.value)
+                    }
+                  />
+                </label>
+
+                <label>
+                  Country code
+                  <input
+                    maxLength={2}
+                    value={form.country_code}
+                    onChange={(event) =>
+                      updateForm(
+                        'country_code',
+                        event.target.value.toUpperCase(),
+                      )
+                    }
+                    placeholder="e.g. KE"
+                  />
+                </label>
+              </div>
+
+              <div className="contact-form-section">
+                <h3>
+                  <Building2 size={15} /> Additional information
+                </h3>
+              </div>
+
+              <label>
+                Tax identifier
+                <input
+                  maxLength={100}
+                  value={form.tax_identifier}
+                  onChange={(event) =>
+                    updateForm('tax_identifier', event.target.value)
+                  }
+                  placeholder="Optional tax registration number"
+                />
+              </label>
+
+              <label>
+                Notes
+                <textarea
+                  maxLength={3000}
+                  rows={4}
+                  value={form.notes}
+                  onChange={(event) =>
+                    updateForm('notes', event.target.value)
+                  }
+                  placeholder="Optional notes about this contact"
+                />
+              </label>
+
+              <div className="catalogue-dialog-actions">
+                <button
+                  type="button"
+                  className="outline-button"
+                  onClick={() => setDialogOpen(false)}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving
+                    ? 'Saving…'
+                    : editingContact
+                      ? 'Save changes'
+                      : 'Add contact'}
+                </button>
+              </div>
+
+            </form>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}

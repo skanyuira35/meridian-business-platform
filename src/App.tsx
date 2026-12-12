@@ -12,6 +12,7 @@ import {
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Catalogue from './pages/Catalogue'
+import CustomersSuppliers from './pages/CustomersSuppliers'
 import Placeholder from './pages/Placeholder'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
@@ -32,38 +33,38 @@ const modules = [
     path: '/inventory',
     title: 'Inventory',
     description: 'Add products, track stock levels and monitor purchase and selling prices.',
-    icon: <Boxes size={25} />,
+    icon: &lt;Boxes size={25} />,
   },
   {
     path: '/sales',
     title: 'Sales',
     description: 'Record customer purchases and keep sales activity organized.',
-    icon: <ShoppingCart size={25} />,
+    icon: &lt;ShoppingCart size={25} />,
   },
   {
     path: '/expenses',
     title: 'Expenses',
     description: 'Record operating costs and understand where business money goes.',
-    icon: <ReceiptText size={25} />,
+    icon: &lt;ReceiptText size={25} />,
   },
   {
     path: '/reports',
     title: 'Reports',
     description: 'Understand sales, stock movement and business performance.',
-    icon: <BarChart3 size={25} />,
+    icon: &lt;BarChart3 size={25} />,
   },
   {
     path: '/settings',
     title: 'Settings',
     description: 'Configure your business profile, country, currency and preferences.',
-    icon: <Settings size={25} />,
+    icon: &lt;Settings size={25} />,
   },
 ]
 
 export default function App() {
   const { user, loading } = useAuth()
 
-  const [business, setBusiness] = useState<CurrentBusiness | null>(null)
+  const [business, setBusiness] = useState&lt;CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')
 
@@ -198,6 +199,21 @@ export default function App() {
               }
             />
 
+            <Route
+              path="/customers-suppliers"
+              element={
+                business ? (
+                  <CustomersSuppliers business={business} />
+                ) : (
+                  <Placeholder
+                    title="Customers & Suppliers"
+                    description="Manage your customers, suppliers and business contacts."
+                    icon={<Boxes size={25} />}
+                  />
+                )
+              }
+            />
+
             {modules.map((module) => (
               <Route
                 key={module.path}
@@ -221,4 +237,5 @@ export default function App() {
       </main>
     </div>
   )
-      }
+  }
+  

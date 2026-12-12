@@ -107,35 +107,6 @@ function toMinorUnits(value: string, currency: string): string | null {
   ).replace(/^0+(?=\d)/, '')
 }
 
-function formatMoney(
-  value: string | number | null,
-  currency: string,
-): string {
-  if (value === null || value === undefined || value === '') {
-    return 'Not estimated'
-  }
-
-  const digits = currencyDigits(currency)
-  const amount = Number(value) / 10 ** digits
-
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(digits)}`
-  }
-}
-
-function formatQuantity(value: string | number): string {
-  return Number(value).toLocaleString(undefined, {
-    maximumFractionDigits: 4,
-  })
-}
-
 function statusLabel(status: PurchasePlan['status']): string {
   const labels: Record<PurchasePlan['status'], string> = {
     draft: 'Draft',

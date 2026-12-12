@@ -1029,11 +1029,7 @@ export default function PurchaseOrders({
               </div>
               <div className="form-lines">
 
-              {form.items.map((item, index) => {
-                const product = products.find(
-                  (entry) => entry.id === item.catalog_item_id,
-                )
-
+                 {form.items.map((item, index) => {
                 return (
                   
                   <div className="purchase-line" key={index}>
@@ -1108,7 +1104,7 @@ export default function PurchaseOrders({
                       <X size={16} />
                     </button>
                   </div>
-                ))}
+                                )})}
 
                 <button
                   type="button"
@@ -1153,10 +1149,10 @@ export default function PurchaseOrders({
                   {saving ? 'Saving...' : editingOrder ? 'Save changes' : 'Create order'}
                 </button>
               </div>
-            </form>
-          </div>
+                       </form>
+          </section>
         </div>
       )}
     </div>
   )
-              
+}

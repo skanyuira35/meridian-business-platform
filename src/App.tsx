@@ -33,31 +33,31 @@ const modules = [
     path: '/inventory',
     title: 'Inventory',
     description: 'Add products, track stock levels and monitor purchase and selling prices.',
-    icon: &lt;Boxes size={25} />,
+    icon: <Boxes size={25} />,
   },
   {
     path: '/sales',
     title: 'Sales',
     description: 'Record customer purchases and keep sales activity organized.',
-    icon: &lt;ShoppingCart size={25} />,
+    icon: <ShoppingCart size={25} />,
   },
   {
     path: '/expenses',
     title: 'Expenses',
     description: 'Record operating costs and understand where business money goes.',
-    icon: &lt;ReceiptText size={25} />,
+    icon: <ReceiptText size={25} />,
   },
   {
     path: '/reports',
     title: 'Reports',
     description: 'Understand sales, stock movement and business performance.',
-    icon: &lt;BarChart3 size={25} />,
+    icon: <BarChart3 size={25} />,
   },
   {
     path: '/settings',
     title: 'Settings',
     description: 'Configure your business profile, country, currency and preferences.',
-    icon: &lt;Settings size={25} />,
+    icon: <Settings size={25} />,
   },
 ]
 

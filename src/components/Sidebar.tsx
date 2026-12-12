@@ -1,3 +1,4 @@
+
 import { NavLink } from 'react-router-dom'
 import { BarChart3, Boxes, LayoutDashboard, ReceiptText, Settings, ShoppingCart, Store } from 'lucide-react'
 
@@ -13,17 +14,54 @@ const links = [
 export default function Sidebar() {
   return (
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark"><Store size={19} /></span><span>MERIDIAN</span></div>
+      <div className="brand">
+        <span className="brand-mark">
+          <Store size={19} />
+        </span>
+        <span>SKM</span>
+      </div>
+
       <div className="workspace-label">WORKSPACE</div>
-      <div className="business-switcher"><span className="business-avatar">N</span><span><strong>My business</strong><small>Retail workspace</small></span><span className="switcher-caret">⌄</span></div>
+
+      <div className="business-switcher">
+        <span className="business-avatar">N</span>
+        <span>
+          <strong>My business</strong>
+          <small>Retail workspace</small>
+        </span>
+        <span className="switcher-caret">⌄</span>
+      </div>
+
       <nav className="nav-list" aria-label="Main navigation">
         {links.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            className={({ isActive }) =>
+              `nav-link${isActive ? ' active' : ''}`
+            }
+          >
+            <Icon size={18} strokeWidth={1.8} />
+            <span>{label}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="sidebar-bottom"><div className="help-card"><strong>Make better business decisions.</strong><p>Your numbers, organized in one place.</p></div><div className="profile-row"><span className="profile-avatar">U</span><span><strong>Business owner</strong><small>Free workspace</small></span></div></div>
+
+      <div className="sidebar-bottom">
+        <div className="help-card">
+          <strong>Make better business decisions.</strong>
+          <p>Your numbers, organized in one place.</p>
+        </div>
+
+        <div className="profile-row">
+          <span className="profile-avatar">U</span>
+          <span>
+            <strong>Business owner</strong>
+            <small>Free workspace</small>
+          </span>
+        </div>
+      </div>
     </aside>
   )
 }

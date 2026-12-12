@@ -76,7 +76,7 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
 
       setTimezone(matchingZone?.name || zones[0].name)
     } else {
-      setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+      setCurrencyCode(country.currency[0].trim().toUpperCase())
     }
   }
 

@@ -1027,6 +1027,7 @@ export default function PurchaseOrders({
                   Add product
                 </button>
               </div>
+              <div className="form-lines">
 
               {form.items.map((item, index) => {
                 const product = products.find(

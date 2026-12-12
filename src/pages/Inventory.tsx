@@ -743,7 +743,7 @@ export default function Inventory({
                         <td>
                           {movement.unit_cost_minor === null
                             ? '—'
-                            : formatMoney(movement.unit_cost_minor, business.currency_code)
+                            : formatMoney(movement.unit_cost_minor, business.currency_code)}
                         </td>
                         <td>
                           {new Date(movement.created_at).toLocaleString()}

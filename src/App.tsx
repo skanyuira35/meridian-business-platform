@@ -18,6 +18,7 @@ import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'
 import Placeholder from './pages/Placeholder'
 import Sales from './pages/Sales'
+import Reports from './pages/Reports'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -271,19 +272,33 @@ export default function App() {
               }
             />
 
-            {modules.map((module) => (
-              <Route
-                key={module.path}
-                path={module.path}
-                element={
-                  <Placeholder
-                    title={module.title}
-                    description={module.description}
-                    icon={module.icon}
-                  />
-                }
-              />
-            ))}
+          {modules.map((module) => (
+  module.path === '/reports' ? (
+    <Route
+      key={module.path}
+      path={module.path}
+      element={business ? <Reports business={business} /> : (
+        <Placeholder
+          title={module.title}
+          description={module.description}
+          icon={module.icon}
+        />
+      )}
+    />
+  ) : (
+    <Route
+      key={module.path}
+      path={module.path}
+      element={
+        <Placeholder
+          title={module.title}
+          description={module.description}
+          icon={module.icon}
+        />
+      }
+    />
+  )
+))}
           </Routes>
         </div>
 

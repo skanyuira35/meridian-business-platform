@@ -157,7 +157,7 @@ export default function Reports({ business }: { business: Business }) {
 
   const lowStock = stock.filter(
     item =>
-      item.catalog_items?.is_active &&
+     item.catalog_items?.some(catalogItem => catalogItem.is_active) &&
       Number(item.quantity_on_hand) <= 0,
   )
 
@@ -383,7 +383,7 @@ export default function Reports({ business }: { business: Business }) {
                         key={item.catalog_item_id}
                         className="text-sm text-slate-600 dark:text-slate-300"
                       >
-                        {item.catalog_items?.name ?? 'Unnamed product'}
+                     {item.catalog_items?.[0]?.name ?? 'Unnamed product'}
                       </li>
                     ))}
                   </ul>

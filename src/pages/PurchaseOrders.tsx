@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
-
+import PurchaseReceivingDialog from '../components/PurchaseReceivingDialog'
 interface Business {
   id: string
   name: string
@@ -196,7 +196,8 @@ export default function PurchaseOrders({
   const [editingOrder, setEditingOrder] =
     useState<PurchaseOrder | null>(null)
   const [form, setForm] = useState<OrderForm>(emptyForm)
-
+  const [receivingOrder, setReceivingOrder] =
+  useState<PurchaseOrder | null>(null)
   const canCreate = [
     'owner',
     'admin',
@@ -572,7 +573,11 @@ export default function PurchaseOrders({
     setSaving(false)
     await loadData()
   }
-
+  function openReceiving(order: PurchaseOrder) {
+  setError('')
+  setNotice('')
+  setReceivingOrder(order)
+  }
   return (
     <div className="catalogue-page purchases-page">
       <div className="page-heading">
@@ -763,6 +768,18 @@ export default function PurchaseOrders({
 
                       <td>
                         <div className="catalogue-actions">
+                          {['approved', 'partially_received'].includes(order.status) &&
+  canApprove && (
+    <button
+      className="icon-button"
+      type="button"
+      title="Receive goods"
+      onClick={() => openReceiving(order)}
+      disabled={saving}
+    >
+      <PackageCheck size={16} />
+    </button>
+  )}
                           {order.status === 'draft' && canCreate && (
                             <button
                               className="icon-button"
@@ -1156,6 +1173,22 @@ export default function PurchaseOrders({
                        </form>
           </section>
         </div>
+            )}
+
+      {receivingOrder && (
+        <PurchaseReceivingDialog
+          business={business}
+          order={receivingOrder}
+          items={orderItems.filter(
+            (item) => item.purchase_order_id === receivingOrder.id,
+          )}
+          onClose={() => setReceivingOrder(null)}
+          onReceived={() => {
+            setReceivingOrder(null)
+            setNotice('Goods received successfully. Inventory has been updated.')
+            void loadData()
+          }}
+        />
       )}
     </div>
   )

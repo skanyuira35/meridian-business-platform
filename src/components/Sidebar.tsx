@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   BarChart3,
   Boxes,
+  ClipboardList,
   LayoutDashboard,
   Package,
   ReceiptText,
@@ -19,6 +20,7 @@ const links = [
   { to: '/customers-suppliers', label: 'Customers & Suppliers', icon: Users },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
   { to: '/purchases', label: 'Purchases & Plans', icon: ShoppingBasket },
+  { to: '/purchase-orders', label: 'Purchase Orders', icon: ClipboardList },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
@@ -78,4 +80,4 @@ export default function Sidebar() {
       </div>
     </aside>
   )
-            }
+          }

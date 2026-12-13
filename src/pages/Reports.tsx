@@ -35,7 +35,7 @@ interface Stock {
   quantity_on_hand: number
   average_unit_cost_minor: number | null
   catalog_item_id: string
-  catalog_items: { name: string; is_active: boolean } | null
+    catalog_items: { name: string; is_active: boolean }[] | null
 }
 
 type Period = '7' | '30' | '90'

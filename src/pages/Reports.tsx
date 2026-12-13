@@ -393,7 +393,9 @@ export default function Reports({ business }: { business: Business }) {
                         key={item.catalog_item_id}
                         className="text-sm text-slate-600 dark:text-slate-300"
                       >
-                     {item.catalog_items?.[0]?.name ?? 'Unnamed product'}
+                     {(Array.isArray(item.catalog_items)
+  ? item.catalog_items[0]?.name
+  : item.catalog_items?.name) ?? 'Unnamed product'}
                       </li>
                     ))}
                   </ul>

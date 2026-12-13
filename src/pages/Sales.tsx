@@ -1154,7 +1154,7 @@ export default function Sales({ business }: { business: Business }) {
                     </p>
                   </div>
                 ))}
-              
+               </div>
               <label className="block text-sm font-medium">
                 Overall sale discount
                 <input

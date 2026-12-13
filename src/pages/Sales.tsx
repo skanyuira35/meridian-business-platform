@@ -1227,11 +1227,6 @@ export default function Sales({ business }: { business: Business }) {
           </div>
         </div>
       )}
-     </div>
-  )
-}  
-
-      )}
 
       {/* Record Payment Dialog */}
       {paymentDialog && selectedSale && (

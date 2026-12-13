@@ -893,7 +893,7 @@ export default function Sales({ business }: { business: Business }) {
                         <span
                           className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                             sale.status === 'completed'
-                              ? 'bg-emerald-50 text-emerald-700 dark:dark:bg-emerald-950/40 dark:text-emerald-300'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                               : sale.status === 'draft'
                                 ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
                                 : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'

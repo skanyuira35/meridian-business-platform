@@ -1039,7 +1039,7 @@ export default function PurchaseOrders({
                         required
                         value={item.catalog_item_id}
                         onChange={(event) =>
-                          updateLine(index, 'catalog_item_id', event.target.value)
+                          updateLine(index, { catalog_item_id: event.target.value })
                         }
                       >
                         <option value="">Select product</option>
@@ -1061,7 +1061,7 @@ export default function PurchaseOrders({
                         step="0.0001"
                         value={item.quantity}
                         onChange={(event) =>
-                          updateLine(index, 'quantity', event.target.value)
+                          updateLine(index, { quantity: event.target.value })
                         }
                       />
                     </label>
@@ -1075,7 +1075,7 @@ export default function PurchaseOrders({
                         step={currencyDigits(business.currency_code) === 0 ? '1' : currencyDigits(business.currency_code) === 3 ? '0.001' : '0.01'}
                         value={item.unit_cost}
                         onChange={(event) =>
-                          updateLine(index, 'unit_cost', event.target.value)
+                          updateLine(index, { unit_cost: event.target.value })
                         }
                       />
                     </label>
@@ -1083,15 +1083,19 @@ export default function PurchaseOrders({
                     <div className="purchase-line-details">
                       <span>Line total</span>
                       <strong>
-                        {formatMoney(
-                          toMinorUnits(item.quantity, 0) *
-                            toMinorUnits(
-                              item.unit_cost,
-                              currencyDigits(business.currency_code),
-                            ),
-                          business.currency_code,
-                        )}
-                      </strong>
+  {formatMoney(
+    Math.round(
+      Number(item.quantity) *
+        Number(
+          toMinorUnits(
+            item.unit_cost,
+            business.currency_code,
+          ) ?? '0',
+        ),
+    ),
+    business.currency_code,
+  )}
+</strong>
                     </div>
 
                     <button

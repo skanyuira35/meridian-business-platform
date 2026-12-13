@@ -798,9 +798,9 @@ export default function Purchases({
       </section>
 
       {dialogOpen && (
-        <div className="catalogue-modal-backdrop">
+        <div className="catalogue-dialog-backdrop">
           <section
-            className="catalogue-modal purchase-modal"
+            className="catalogue-dialog purchase-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="purchase-plan-title"

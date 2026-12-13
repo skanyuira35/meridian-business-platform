@@ -35,7 +35,10 @@ interface Stock {
   quantity_on_hand: number
   average_unit_cost_minor: number | null
   catalog_item_id: string
-    catalog_items: { name: string; is_active: boolean }[] | null
+  catalog_items:
+    | { name: string; is_active: boolean }
+    | { name: string; is_active: boolean }[]
+    | null
 }
 
 type Period = '7' | '30' | '90'
@@ -155,11 +158,18 @@ export default function Reports({ business }: { business: Business }) {
     [stock],
   )
 
-  const lowStock = stock.filter(
-    item =>
-     item.catalog_items?.some(catalogItem => catalogItem.is_active) &&
-      Number(item.quantity_on_hand) <= 0,
+  const lowStock = stock.filter(item => {
+  const catalogItems = Array.isArray(item.catalog_items)
+    ? item.catalog_items
+    : item.catalog_items
+      ? [item.catalog_items]
+      : []
+
+  return (
+    catalogItems.some(catalogItem => catalogItem.is_active) &&
+    Number(item.quantity_on_hand) <= 0
   )
+})
 
   const dailySales = useMemo(() => {
     const days: { date: string; total: number }[] = []

@@ -489,7 +489,9 @@ export default function Sales({ business }: { business: Business }) {
     const { error: saveError } = await supabase.rpc('save_sale', {
       p_business_id: business.id,
       p_sale_id: editingSale?.id ?? null,
-      p_sale_number: editingSale?.sale_number ?? null,
+      p_sale_number:
+  editingSale?.sale_number ??
+  `SALE-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
       p_sale_date: saleForm.sale_date,
       p_customer_contact_id: saleForm.customer_contact_id || null,
       p_notes: saleForm.notes.trim() || null,

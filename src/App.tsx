@@ -17,6 +17,7 @@ import Inventory from './pages/Inventory'
 import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'
 import Placeholder from './pages/Placeholder'
+import Sales from './pages/Sales'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -251,6 +252,20 @@ export default function App() {
                     title="Customers & Suppliers"
                     description="Manage your customers, suppliers and business contacts."
                     icon={<Boxes size={25} />}
+                  />
+                )
+              }
+            />
+             <Route
+              path="/sales"
+              element={
+                business ? (
+                  <Sales business={business} />
+                ) : (
+                  <Placeholder
+                    title="Sales"
+                    description="Record customer purchases and keep sales activity organized."
+                    icon={<ShoppingCart size={25} />}
                   />
                 )
               }

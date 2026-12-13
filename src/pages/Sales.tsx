@@ -1230,3 +1230,296 @@ export default function Sales({ business }: { business: Business }) {
      </div>
   )
 }  
+
+      )}
+
+      {/* Record Payment Dialog */}
+      {paymentDialog && selectedSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold">Record Payment</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Sale {selectedSale.sale_number}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaymentDialog(false)}
+                className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mb-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-500">Sale total</span>
+                <span className="font-semibold">
+                  {formatMoney(selectedSale.total_minor, business.currency_code)}
+                </span>
+              </div>
+              <div className="mt-2 flex justify-between text-sm">
+                <span className="text-gray-500">Already paid</span>
+                <span>
+                  {formatMoney(selectedSale.amount_paid_minor, business.currency_code)}
+                </span>
+              </div>
+              <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-bold dark:border-gray-700">
+                <span>Outstanding</span>
+                <span className="text-orange-600">
+                  {formatMoney(
+                    Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
+                    business.currency_code,
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <form onSubmit={(event) => void recordPayment(event)} className="space-y-4">
+              <label className="block text-sm font-medium">
+                Payment amount
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={paymentForm.amount}
+                  onChange={(event) =>
+                    setPaymentForm((prev) => ({ ...prev, amount: event.target.value }))
+                  }
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                />
+              </label>
+
+              <label className="block text-sm font-medium">
+                Payment method
+                <select
+                  value={paymentForm.payment_method}
+                  onChange={(event) =>
+                    setPaymentForm((prev) => ({ ...prev, payment_method: event.target.value }))
+                  }
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="mobile_money">Mobile money</option>
+                  <option value="card">Card</option>
+                  <option value="bank_transfer">Bank transfer</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+
+              <label className="block text-sm font-medium">
+                Reference (optional)
+                <input
+                  value={paymentForm.reference}
+                  onChange={(event) =>
+                    setPaymentForm((prev) => ({ ...prev, reference: event.target.value }))
+                  }
+                  maxLength={160}
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  placeholder="Transaction or receipt reference"
+                />
+              </label>
+
+              <label className="block text-sm font-medium">
+                Notes (optional)
+                <textarea
+                  value={paymentForm.notes}
+                  onChange={(event) =>
+                    setPaymentForm((prev) => ({ ...prev, notes: event.target.value }))
+                  }
+                  maxLength={1000}
+                  rows={2}
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                />
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentDialog(false)}
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold dark:border-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {saving ? 'Recording...' : 'Record Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Sale Details Dialog */}
+      {detailsDialog && selectedSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-6">
+          <div className="my-auto w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold">Sale Details</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {selectedSale.sale_number}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailsDialog(false)}
+                className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mb-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                <p className="text-gray-500">Date</p>
+                <p className="mt-1 font-semibold">{formatDate(selectedSale.sale_date)}</p>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                <p className="text-gray-500">Status</p>
+                <p className="mt-1 font-semibold capitalize">{selectedSale.status}</p>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                <p className="text-gray-500">Receipt number</p>
+                <p className="mt-1 font-semibold">{selectedSale.receipt_number ?? 'Not issued'}</p>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                <p className="text-gray-500">Customer</p>
+                <p className="mt-1 font-semibold">
+                  {customers.find((contact) => contact.id === selectedSale.customer_contact_id)?.name ?? 'Walk-in customer'}
+                </p>
+              </div>
+            </div>
+
+            <h3 className="mb-2 font-semibold">Items</h3>
+            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-gray-800">
+                  <tr>
+                    <th className="px-3 py-2 text-left">Item</th>
+                    <th className="px-3 py-2 text-right">Qty</th>
+                    <th className="px-3 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {(selectedSale.sale_items ?? []).map((item, index) => (
+                    <tr key={item.id ?? index}>
+                      <td className="px-3 py-2">
+                        {item.item_name_snapshot ?? 'Item'}
+                      </td>
+                      <td className="px-3 py-2 text-right">{item.quantity}</td>
+                      <td className="px-3 py-2 text-right">
+                        {formatMoney(item.line_total_minor ?? 0, business.currency_code)}
+                      </td>
+                    </tr>
+                  ))}
+                  {(selectedSale.sale_items ?? []).length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-3 py-4 text-center text-gray-500">
+                        No item details available.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 space-y-2 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-800">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Subtotal</span>
+                <span>{formatMoney(selectedSale.subtotal_minor, business.currency_code)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Discount</span>
+                <span>{formatMoney(selectedSale.discount_minor, business.currency_code)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Tax</span>
+                <span>{formatMoney(selectedSale.tax_minor, business.currency_code)}</span>
+              </div>
+              <div className="flex justify-between border-t border-gray-200 pt-3 text-base font-bold dark:border-gray-700">
+                <span>Total</span>
+                <span>{formatMoney(selectedSale.total_minor, business.currency_code)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Paid</span>
+                <span>{formatMoney(selectedSale.amount_paid_minor, business.currency_code)}</span>
+              </div>
+              <div className="flex justify-between font-semibold">
+                <span>Balance</span>
+                <span className="text-orange-600">
+                  {formatMoney(
+                    Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
+                    business.currency_code,
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <h3 className="mb-2 mt-5 font-semibold">Payment history</h3>
+            <div className="space-y-2">
+              {(selectedSale.sale_payments ?? []).map((payment) => (
+                <div key={payment.id} className="flex items-center justify-between rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
+                  <div>
+                    <p className="font-medium capitalize">
+                      {payment.payment_method.replace('_', ' ')}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      {new Date(payment.received_at).toLocaleString()}
+                      {payment.reference ? ` · ${payment.reference}` : ''}
+                    </p>
+                  </div>
+                  <span className="font-semibold">
+                    {formatMoney(payment.amount_minor, business.currency_code)}
+                  </span>
+                </div>
+              ))}
+              {(selectedSale.sale_payments ?? []).length === 0 && (
+                <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800">
+                  No payments recorded yet.
+                </p>
+              )}
+            </div>
+
+            {selectedSale.notes && (
+              <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
+                <p className="font-semibold">Notes</p>
+                <p className="mt-1 whitespace-pre-wrap text-gray-600 dark:text-gray-300">
+                  {selectedSale.notes}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {selectedSale.status === 'completed' && (
+                <button
+                  type="button"
+                  onClick={() => printReceipt(selectedSale)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold dark:border-gray-700"
+                >
+                  <Printer size={16} />
+                  Print Receipt
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDetailsDialog(false)}
+                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+              }
+      

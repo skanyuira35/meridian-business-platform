@@ -486,7 +486,7 @@ export default function Sales({ business }: { business: Business }) {
     setSaving(true)
     setError('')
 
-    const { data, error: saveError } = await supabase.rpc('save_sale', {
+    const { error: saveError } = await supabase.rpc('save_sale', {
       p_business_id: business.id,
       p_sale_id: editingSale?.id ?? null,
       p_sale_number: editingSale?.sale_number ?? null,

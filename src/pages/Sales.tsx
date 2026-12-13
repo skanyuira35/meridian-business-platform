@@ -705,7 +705,7 @@ export default function Sales({ business }: { business: Business }) {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             Sales & Receipts
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             Manage sales, payments and customer receipts.
           </p>
           {role && (
@@ -757,7 +757,7 @@ export default function Sales({ business }: { business: Business }) {
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="flex items-center gap-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
             <ShoppingCart size={17} />
             Completed sales
           </div>
@@ -767,21 +767,21 @@ export default function Sales({ business }: { business: Business }) {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="text-sm text-gray-500">Sales revenue</div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Sales revenue</div>
           <p className="mt-3 text-xl font-bold">
             {formatMoney(totalSales, business.currency_code)}
           </p>
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="text-sm text-gray-500">Outstanding balance</div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Outstanding balance</div>
           <p className="mt-3 text-xl font-bold text-amber-700">
             {formatMoney(totalOutstanding, business.currency_code)}
           </p>
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="text-sm text-gray-500">Draft sales</div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Draft sales</div>
           <p className="mt-3 text-2xl font-bold">{draftCount}</p>
         </div>
       </div>
@@ -817,13 +817,13 @@ export default function Sales({ business }: { business: Business }) {
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 dark:text-white">
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4 dark:border-gray-800">
           <h2 className="font-semibold">Sales register</h2>
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-gray-500 dark:text-gray-400">
             {visibleSales.length} records
           </span>
         </div>
 
         {loading ? (
-          <div className="p-10 text-center text-sm text-gray-500">
+          <div className="p-10 text-center text-sm text-gray-500 dark:text-gray-400">
             Loading sales...
           </div>
         ) : visibleSales.length === 0 ? (
@@ -833,14 +833,14 @@ export default function Sales({ business }: { business: Business }) {
               className="mx-auto mb-3 text-gray-400"
             />
             <p className="font-medium">No sales found</p>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Create your first sale to get started.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-800/60">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:text-gray-400 dark:bg-gray-800/60">
                 <tr>
                   <th className="px-4 py-3">Sale</th>
                   <th className="px-4 py-3">Date</th>
@@ -865,7 +865,7 @@ export default function Sales({ business }: { business: Business }) {
                       <td className="px-4 py-3">
                         <p className="font-semibold">{sale.sale_number}</p>
                         {sale.receipt_number && (
-                          <p className="mt-1 text-xs text-gray-500">
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                             {sale.receipt_number}
                           </p>
                         )}
@@ -975,7 +975,7 @@ export default function Sales({ business }: { business: Business }) {
                 <h2 className="text-xl font-bold">
                   {editingSale ? 'Edit Sale Draft' : 'Create New Sale'}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   Add products or services and review the total.
                 </p>
               </div>
@@ -1041,7 +1041,7 @@ export default function Sales({ business }: { business: Business }) {
               </div>
 
               {saleForm.items.length === 0 && (
-                <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-gray-700">
+                <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:text-gray-400 dark:border-gray-700">
                   No items added yet. Select Add item to begin.
                 </div>
               )}
@@ -1088,7 +1088,7 @@ export default function Sales({ business }: { business: Business }) {
                     </label>
 
                     <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
                         Quantity
                         <input
                           type="number"
@@ -1103,7 +1103,7 @@ export default function Sales({ business }: { business: Business }) {
                         />
                       </label>
 
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
                         Unit price
                         <input
                           type="number"
@@ -1118,7 +1118,7 @@ export default function Sales({ business }: { business: Business }) {
                         />
                       </label>
 
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
                         Discount
                         <input
                           type="number"
@@ -1132,7 +1132,7 @@ export default function Sales({ business }: { business: Business }) {
                         />
                       </label>
 
-                      <label className="text-xs font-medium text-gray-500">
+                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
                         Tax
                         <input
                           type="number"
@@ -1191,15 +1191,15 @@ export default function Sales({ business }: { business: Business }) {
               </label>
 
               <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-800 dark:text-white">
-                <div className="flex justify-between text-sm text-gray-500">
+                <div className="flex justify-between text-sm text-gray-500 dark:text-gray-400">
                   <span>Subtotal</span>
                   <span>{formatMoney(formSubtotal, business.currency_code)}</span>
                 </div>
-                <div className="mt-2 flex justify-between text-sm text-gray-500">
+                <div className="mt-2 flex justify-between text-sm text-gray-500 dark:text-gray-400">
                   <span>Line adjustments</span>
                   <span>{formatMoney(formLineAdjustments, business.currency_code)}</span>
                 </div>
-                <div className="mt-2 flex justify-between text-sm text-gray-500">
+                <div className="mt-2 flex justify-between text-sm text-gray-500 dark:text-gray-400">
                   <span>Overall discount</span>
                   <span>{formatMoney(formDiscount, business.currency_code)}</span>
                 </div>
@@ -1237,7 +1237,7 @@ export default function Sales({ business }: { business: Business }) {
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">Record Payment</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   Sale {selectedSale.sale_number}
                 </p>
               </div>
@@ -1252,13 +1252,13 @@ export default function Sales({ business }: { business: Business }) {
 
             <div className="mb-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-800 dark:text-white">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Sale total</span>
+                <span className="text-gray-500 dark:text-gray-400">Sale total</span>
                 <span className="font-semibold">
                   {formatMoney(selectedSale.total_minor, business.currency_code)}
                 </span>
               </div>
               <div className="mt-2 flex justify-between text-sm">
-                <span className="text-gray-500">Already paid</span>
+                <span className="text-gray-500 dark:text-gray-400">Already paid</span>
                 <span>
                   {formatMoney(selectedSale.amount_paid_minor, business.currency_code)}
                 </span>
@@ -1361,7 +1361,7 @@ export default function Sales({ business }: { business: Business }) {
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">Sale Details</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   {selectedSale.sale_number}
                 </p>
               </div>
@@ -1376,19 +1376,19 @@ export default function Sales({ business }: { business: Business }) {
 
             <div className="mb-4 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
-                <p className="text-gray-500">Date</p>
+                <p className="text-gray-500 dark:text-gray-400">Date</p>
                 <p className="mt-1 font-semibold">{formatDate(selectedSale.sale_date)}</p>
               </div>
               <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
-                <p className="text-gray-500">Status</p>
+                <p className="text-gray-500 dark:text-gray-400">Status</p>
                 <p className="mt-1 font-semibold capitalize">{selectedSale.status}</p>
               </div>
               <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
-                <p className="text-gray-500">Receipt number</p>
+                <p className="text-gray-500 dark:text-gray-400">Receipt number</p>
                 <p className="mt-1 font-semibold">{selectedSale.receipt_number ?? 'Not issued'}</p>
               </div>
               <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
-                <p className="text-gray-500">Customer</p>
+                <p className="text-gray-500 dark:text-gray-400">Customer</p>
                 <p className="mt-1 font-semibold">
                   {customers.find((contact) => contact.id === selectedSale.customer_contact_id)?.name ?? 'Walk-in customer'}
                 </p>
@@ -1419,7 +1419,7 @@ export default function Sales({ business }: { business: Business }) {
                   ))}
                   {(selectedSale.sale_items ?? []).length === 0 && (
                     <tr>
-                      <td colSpan={3} className="px-3 py-4 text-center text-gray-500">
+                      <td colSpan={3} className="px-3 py-4 text-center text-gray-500 dark:text-gray-400">
                         No item details available.
                       </td>
                     </tr>
@@ -1430,15 +1430,15 @@ export default function Sales({ business }: { business: Business }) {
 
             <div className="mt-4 space-y-2 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-800 dark:text-white">
               <div className="flex justify-between">
-                <span className="text-gray-500">Subtotal</span>
+                <span className="text-gray-500 dark:text-gray-400">Subtotal</span>
                 <span>{formatMoney(selectedSale.subtotal_minor, business.currency_code)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Discount</span>
+                <span className="text-gray-500 dark:text-gray-400">Discount</span>
                 <span>{formatMoney(selectedSale.discount_minor, business.currency_code)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Tax</span>
+                <span className="text-gray-500 dark:text-gray-400">Tax</span>
                 <span>{formatMoney(selectedSale.tax_minor, business.currency_code)}</span>
               </div>
               <div className="flex justify-between border-t border-gray-200 pt-3 text-base font-bold dark:border-gray-700">
@@ -1468,7 +1468,7 @@ export default function Sales({ business }: { business: Business }) {
                     <p className="font-medium capitalize">
                       {payment.payment_method.replace('_', ' ')}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       {new Date(payment.received_at).toLocaleString()}
                       {payment.reference ? ` · ${payment.reference}` : ''}
                     </p>
@@ -1479,7 +1479,7 @@ export default function Sales({ business }: { business: Business }) {
                 </div>
               ))}
               {(selectedSale.sale_payments ?? []).length === 0 && (
-                <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800 dark:text-white">
+                <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500 dark:text-gray-400 dark:bg-gray-800 dark:text-white">
                   No payments recorded yet.
                 </p>
               )}

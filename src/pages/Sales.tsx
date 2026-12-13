@@ -746,7 +746,7 @@ export default function Sales({ business }: { business: Business }) {
       )}
 
       {notice && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300">
+        <div className="flex items-start justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-emerald-700 dark:border-green-900 dark:bg-emerald-950/40 dark:text-green-300">
           <span>{notice}</span>
           <button onClick={() => setNotice('')} aria-label="Dismiss notice">
             <X size={17} />
@@ -775,7 +775,7 @@ export default function Sales({ business }: { business: Business }) {
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
           <div className="text-sm text-gray-500">Outstanding balance</div>
-          <p className="mt-3 text-xl font-bold text-orange-600">
+          <p className="mt-3 text-xl font-bold text-amber-700">
             {formatMoney(totalOutstanding, business.currency_code)}
           </p>
         </div>
@@ -884,7 +884,7 @@ export default function Sales({ business }: { business: Business }) {
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className={balance > 0 ? 'font-semibold text-orange-600' : 'text-green-600'}>
+                        <span className={balance > 0 ? 'font-semibold text-amber-700' : 'text-emerald-700'}>
                           {formatMoney(balance, business.currency_code)}
                         </span>
                       </td>
@@ -893,9 +893,9 @@ export default function Sales({ business }: { business: Business }) {
                         <span
                           className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                             sale.status === 'completed'
-                              ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
+                              ? 'bg-emerald-50 text-emerald-700 dark:dark:bg-emerald-950/40 dark:text-emerald-300'
                               : sale.status === 'draft'
-                                ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
+                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
                                 : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
                           }`}
                         >
@@ -927,7 +927,7 @@ export default function Sales({ business }: { business: Business }) {
                                 onClick={() => void completeSale(sale)}
                                 disabled={saving}
                                 title="Complete sale"
-                                className="rounded-lg p-2 text-green-600 hover:bg-green-50 dark:hover:bg-green-950"
+                                className="rounded-lg p-2 text-emerald-700 hover:bg-green-50 dark:hover:bg-green-950"
                               >
                                 <Check size={17} />
                               </button>
@@ -1265,7 +1265,7 @@ export default function Sales({ business }: { business: Business }) {
               </div>
               <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-bold dark:border-gray-700">
                 <span>Outstanding</span>
-                <span className="text-orange-600">
+                <span className="text-amber-700">
                   {formatMoney(
                     Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
                     business.currency_code,
@@ -1451,7 +1451,7 @@ export default function Sales({ business }: { business: Business }) {
               </div>
               <div className="flex justify-between font-semibold">
                 <span>Balance</span>
-                <span className="text-orange-600">
+                <span className="text-amber-700">
                   {formatMoney(
                     Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
                     business.currency_code,

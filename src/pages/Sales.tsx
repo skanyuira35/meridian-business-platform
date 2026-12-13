@@ -756,7 +756,7 @@ export default function Sales({ business }: { business: Business }) {
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <div className="flex items-center gap-2 text-sm text-gray-500">
             <ShoppingCart size={17} />
             Completed sales
@@ -766,21 +766,21 @@ export default function Sales({ business }: { business: Business }) {
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <div className="text-sm text-gray-500">Sales revenue</div>
           <p className="mt-3 text-xl font-bold">
             {formatMoney(totalSales, business.currency_code)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <div className="text-sm text-gray-500">Outstanding balance</div>
           <p className="mt-3 text-xl font-bold text-amber-700">
             {formatMoney(totalOutstanding, business.currency_code)}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
           <div className="text-sm text-gray-500">Draft sales</div>
           <p className="mt-3 text-2xl font-bold">{draftCount}</p>
         </div>
@@ -797,14 +797,14 @@ export default function Sales({ business }: { business: Business }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search sale or receipt number..."
-            className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+            className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
           />
         </div>
 
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
+          className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
         >
           <option value="all">All sales</option>
           <option value="draft">Drafts</option>
@@ -814,7 +814,7 @@ export default function Sales({ business }: { business: Business }) {
       </div>
 
       {/* Sales table */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 dark:text-white">
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-4 dark:border-gray-800">
           <h2 className="font-semibold">Sales register</h2>
           <span className="text-xs text-gray-500">
@@ -969,7 +969,7 @@ export default function Sales({ business }: { business: Business }) {
       {/* New / Edit Sale Dialog */}
       {saleDialog && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6">
-          <div className="my-auto w-full max-w-3xl rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
+          <div className="my-auto w-full max-w-3xl rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900 dark:text-white">
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">
@@ -1000,7 +1000,7 @@ export default function Sales({ business }: { business: Business }) {
                         customer_contact_id: event.target.value,
                       }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                   >
                     <option value="">Walk-in customer</option>
                     {customers.map((customer) => (
@@ -1023,7 +1023,7 @@ export default function Sales({ business }: { business: Business }) {
                         sale_date: event.target.value,
                       }))
                     }
-                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                   />
                 </label>
               </div>
@@ -1073,7 +1073,7 @@ export default function Sales({ business }: { business: Business }) {
                         onChange={(event) =>
                           chooseCatalogueItem(index, event.target.value)
                         }
-                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                        className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                       >
                         <option value="">Select item</option>
                         {catalogue.map((catalogueItem) => (
@@ -1170,7 +1170,7 @@ export default function Sales({ business }: { business: Business }) {
                       discount: event.target.value,
                     }))
                   }
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </label>
 
@@ -1186,11 +1186,11 @@ export default function Sales({ business }: { business: Business }) {
                     }))
                   }
                   placeholder="Optional sale notes..."
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </label>
 
-              <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
+              <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-800 dark:text-white">
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>Subtotal</span>
                   <span>{formatMoney(formSubtotal, business.currency_code)}</span>
@@ -1233,7 +1233,7 @@ export default function Sales({ business }: { business: Business }) {
       {/* Record Payment Dialog */}
       {paymentDialog && selectedSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900 dark:text-white">
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">Record Payment</h2>
@@ -1250,7 +1250,7 @@ export default function Sales({ business }: { business: Business }) {
               </button>
             </div>
 
-            <div className="mb-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-800">
+            <div className="mb-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-800 dark:text-white">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Sale total</span>
                 <span className="font-semibold">
@@ -1286,7 +1286,7 @@ export default function Sales({ business }: { business: Business }) {
                   onChange={(event) =>
                     setPaymentForm((prev) => ({ ...prev, amount: event.target.value }))
                   }
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </label>
 
@@ -1297,7 +1297,7 @@ export default function Sales({ business }: { business: Business }) {
                   onChange={(event) =>
                     setPaymentForm((prev) => ({ ...prev, payment_method: event.target.value }))
                   }
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 >
                   <option value="cash">Cash</option>
                   <option value="mobile_money">Mobile money</option>
@@ -1315,7 +1315,7 @@ export default function Sales({ business }: { business: Business }) {
                     setPaymentForm((prev) => ({ ...prev, reference: event.target.value }))
                   }
                   maxLength={160}
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                   placeholder="Transaction or receipt reference"
                 />
               </label>
@@ -1329,7 +1329,7 @@ export default function Sales({ business }: { business: Business }) {
                   }
                   maxLength={1000}
                   rows={2}
-                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </label>
 
@@ -1357,7 +1357,7 @@ export default function Sales({ business }: { business: Business }) {
       {/* Sale Details Dialog */}
       {detailsDialog && selectedSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-3 sm:p-6">
-          <div className="my-auto w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
+          <div className="my-auto w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900 dark:text-white">
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <h2 className="text-xl font-bold">Sale Details</h2>
@@ -1375,19 +1375,19 @@ export default function Sales({ business }: { business: Business }) {
             </div>
 
             <div className="mb-4 grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
                 <p className="text-gray-500">Date</p>
                 <p className="mt-1 font-semibold">{formatDate(selectedSale.sale_date)}</p>
               </div>
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
                 <p className="text-gray-500">Status</p>
                 <p className="mt-1 font-semibold capitalize">{selectedSale.status}</p>
               </div>
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
                 <p className="text-gray-500">Receipt number</p>
                 <p className="mt-1 font-semibold">{selectedSale.receipt_number ?? 'Not issued'}</p>
               </div>
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800 dark:text-white">
                 <p className="text-gray-500">Customer</p>
                 <p className="mt-1 font-semibold">
                   {customers.find((contact) => contact.id === selectedSale.customer_contact_id)?.name ?? 'Walk-in customer'}
@@ -1398,7 +1398,7 @@ export default function Sales({ business }: { business: Business }) {
             <h3 className="mb-2 font-semibold">Items</h3>
             <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-800">
+                <thead className="bg-gray-50 dark:bg-gray-800 dark:text-white">
                   <tr>
                     <th className="px-3 py-2 text-left">Item</th>
                     <th className="px-3 py-2 text-right">Qty</th>
@@ -1428,7 +1428,7 @@ export default function Sales({ business }: { business: Business }) {
               </table>
             </div>
 
-            <div className="mt-4 space-y-2 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-800">
+            <div className="mt-4 space-y-2 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-800 dark:text-white">
               <div className="flex justify-between">
                 <span className="text-gray-500">Subtotal</span>
                 <span>{formatMoney(selectedSale.subtotal_minor, business.currency_code)}</span>
@@ -1479,14 +1479,14 @@ export default function Sales({ business }: { business: Business }) {
                 </div>
               ))}
               {(selectedSale.sale_payments ?? []).length === 0 && (
-                <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800">
+                <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500 dark:bg-gray-800 dark:text-white">
                   No payments recorded yet.
                 </p>
               )}
             </div>
 
             {selectedSale.notes && (
-              <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
+              <div className="mt-4 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800 dark:text-white">
                 <p className="font-semibold">Notes</p>
                 <p className="mt-1 whitespace-pre-wrap text-gray-600 dark:text-gray-300">
                   {selectedSale.notes}

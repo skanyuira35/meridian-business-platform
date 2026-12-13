@@ -1227,4 +1227,6 @@ export default function Sales({ business }: { business: Business }) {
           </div>
         </div>
       )}
-          
+     </div>
+  )
+}  

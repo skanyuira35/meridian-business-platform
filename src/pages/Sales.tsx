@@ -727,7 +727,7 @@ export default function Sales({ business }: { business: Business }) {
 
           <button
             onClick={openNewSale}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
           >
             <Plus size={17} />
             New Sale
@@ -940,7 +940,7 @@ export default function Sales({ business }: { business: Business }) {
                                 <button
                                   onClick={() => openPayment(sale)}
                                   title="Record payment"
-                                  className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950"
+                                  className="rounded-lg p-2 text-blue-600 hover:bg-slate-100 dark:hover:bg-blue-950"
                                 >
                                   <CreditCard size={17} />
                                 </button>
@@ -1033,7 +1033,7 @@ export default function Sales({ business }: { business: Business }) {
                 <button
                   type="button"
                   onClick={addSaleItem}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                  className="inline-flex items-center gap-1 rounded-lg  bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-800 dark:bg-slate-700 dark:text-white"
                 >
                   <Plus size={16} />
                   Add item
@@ -1220,7 +1220,7 @@ export default function Sales({ business }: { business: Business }) {
                 <button
                   type="submit"
                   disabled={saving || saleForm.items.length === 0}
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Draft'}
                 </button>
@@ -1344,7 +1344,7 @@ export default function Sales({ business }: { business: Business }) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  className="rounded-lg bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {saving ? 'Recording...' : 'Record Payment'}
                 </button>
@@ -1508,7 +1508,7 @@ export default function Sales({ business }: { business: Business }) {
               <button
                 type="button"
                 onClick={() => setDetailsDialog(false)}
-                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+                className="rounded-lg bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Close
               </button>

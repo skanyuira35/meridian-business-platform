@@ -187,7 +187,7 @@ export default function App() {
 
         <div className="page-content">
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Dashboard business={business} />} />
 
             <Route
               path="/inventory"

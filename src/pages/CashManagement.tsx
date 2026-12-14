@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowDownLeft,
   ArrowLeftRight,
-  ArrowUpRight,
   Building2,
   Landmark,
   Plus,

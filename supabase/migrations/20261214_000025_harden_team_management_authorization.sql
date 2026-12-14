@@ -37,7 +37,7 @@ begin
   returning id into v_id;
   return query select v_id,v_token,v_expires;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.revoke_business_invitation(p_invitation_id uuid)
@@ -57,7 +57,7 @@ begin
   if v_inv.status<>'pending' then raise exception 'Only pending invitations can be revoked.'; end if;
   update public.business_invitations set status='revoked',updated_at=now() where id=p_invitation_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.update_business_member_role(p_membership_id uuid, p_new_role text)
@@ -80,7 +80,7 @@ begin
   if v_actor_role='admin' and p_new_role='admin' then raise exception 'Only the owner can assign the admin role.'; end if;
   update public.business_memberships set role=p_new_role,updated_at=now() where id=p_membership_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.remove_business_member(p_membership_id uuid)

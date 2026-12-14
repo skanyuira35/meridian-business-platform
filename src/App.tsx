@@ -5,6 +5,7 @@ import {
   BarChart3,
   Boxes,
   CreditCard,
+  Landmark,
   ReceiptText,
   Settings,
   ShoppingCart,
@@ -15,6 +16,7 @@ import Dashboard from './pages/Dashboard'
 import Catalogue from './pages/Catalogue'
 import CustomersSuppliers from './pages/CustomersSuppliers'
 import CustomerAccounts from './pages/CustomerAccounts'
+import SupplierAccounts from './pages/SupplierAccounts'
 import Inventory from './pages/Inventory'
 import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'
@@ -270,6 +272,21 @@ export default function App() {
                     title="Customer Accounts"
                     description="Track customer credit, repayments and account statements."
                     icon={<CreditCard size={25} />}
+                  />
+                )
+              }
+            />
+
+<Route
+              path="/supplier-accounts"
+              element={
+                business ? (
+                  <SupplierAccounts business={business} />
+                ) : (
+                  <Placeholder
+                    title="Supplier Accounts & Payables"
+                    description="Track supplier invoices, outstanding bills, repayments and account statements."
+                    icon={<Landmark size={25} />}
                   />
                 )
               }

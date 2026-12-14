@@ -1317,3 +1317,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Dashboard lower panels: give sales and quick actions breathing room */
+.dashboard-content {
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr);
+  column-gap: 22px;
+  row-gap: 22px;
+  align-items: start;
+}
+.dashboard-content > .panel {
+  min-width: 0;
+  width: 100%;
+}
+.dashboard-content .quick-actions {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .dashboard-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 650px) {
+  .dashboard-content {
+    gap: 14px;
+  }
+  .dashboard-content > .panel {
+    padding: 16px;
+  }
+}

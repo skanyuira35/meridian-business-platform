@@ -24,6 +24,7 @@ interface Expense {
   id: string
   business_id: string
   supplier_contact_id: string | null
+  cash_account_id: string | null
   description: string
   category: string
   amount_minor: number | string
@@ -34,6 +35,13 @@ interface Expense {
   notes: string | null
   created_by: string
   created_at: string
+}
+
+interface CashAccountOption {
+  cash_account_id: string
+  name: string
+  account_type: string
+  balance_minor: number | string
 }
 
 interface Supplier {
@@ -47,6 +55,7 @@ interface ExpenseForm {
   amount: string
   expense_date: string
   payment_method: string
+  cash_account_id: string
   supplier_contact_id: string
   reference: string
   notes: string
@@ -71,6 +80,7 @@ const emptyForm: ExpenseForm = {
   amount: '',
   expense_date: new Date().toLocaleDateString('en-CA'),
   payment_method: 'cash',
+  cash_account_id: '',
   supplier_contact_id: '',
   reference: '',
   notes: '',
@@ -131,6 +141,7 @@ export default function Expenses({ business }: { business: Business }) {
   const { user } = useAuth()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [cashAccounts, setCashAccounts] = useState<CashAccountOption[]>([])
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -163,7 +174,7 @@ export default function Expenses({ business }: { business: Business }) {
     setLoading(true)
     setError('')
 
-    const [expensesResult, suppliersResult, roleResult] = await Promise.all([
+    const [expensesResult, suppliersResult, cashAccountsResult, roleResult] = await Promise.all([
       supabase
         .from('business_expenses')
         .select('*')
@@ -180,6 +191,14 @@ export default function Expenses({ business }: { business: Business }) {
         .order('name'),
 
       supabase
+        .from('cash_account_balances')
+        .select('cash_account_id, name, account_type, balance_minor')
+        .eq('business_id', business.id)
+        .eq('is_active', true)
+        .eq('currency_code', currency)
+        .order('name'),
+
+      supabase
         .from('business_memberships')
         .select('role')
         .eq('business_id', business.id)
@@ -187,7 +206,7 @@ export default function Expenses({ business }: { business: Business }) {
         .maybeSingle(),
     ])
 
-    const firstError = expensesResult.error ?? suppliersResult.error
+    const firstError = expensesResult.error ?? suppliersResult.error ?? cashAccountsResult.error
 
     if (firstError) {
       setError(firstError.message)
@@ -197,6 +216,7 @@ export default function Expenses({ business }: { business: Business }) {
 
     setExpenses((expensesResult.data ?? []) as Expense[])
     setSuppliers((suppliersResult.data ?? []) as Supplier[])
+    setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
     setRole(roleResult.data?.role ?? '')
     setLoading(false)
   }
@@ -251,6 +271,7 @@ export default function Expenses({ business }: { business: Business }) {
     setEditingExpense(null)
     setForm({
       ...emptyForm,
+      cash_account_id: cashAccounts[0]?.cash_account_id ?? '',
       expense_date: new Date().toLocaleDateString('en-CA'),
     })
     setError('')
@@ -268,6 +289,7 @@ export default function Expenses({ business }: { business: Business }) {
       ).toFixed(currencyDigits(currency)),
       expense_date: expense.expense_date,
       payment_method: expense.payment_method,
+      cash_account_id: expense.cash_account_id ?? cashAccounts[0]?.cash_account_id ?? '',
       supplier_contact_id: expense.supplier_contact_id ?? '',
       reference: expense.reference ?? '',
       notes: expense.notes ?? '',
@@ -304,6 +326,11 @@ export default function Expenses({ business }: { business: Business }) {
       return
     }
 
+    if (!form.cash_account_id) {
+      setError('Create or select an active cash account for this expense.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
@@ -314,6 +341,7 @@ export default function Expenses({ business }: { business: Business }) {
       currency_code: currency,
       expense_date: form.expense_date,
       payment_method: form.payment_method,
+      cash_account_id: form.cash_account_id,
       supplier_contact_id: form.supplier_contact_id || null,
       reference: optionalValue(form.reference),
       notes: optionalValue(form.notes),
@@ -698,6 +726,14 @@ export default function Expenses({ business }: { business: Business }) {
                 </label>
 
                 <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Cash / bank account *</span>
+                  <select required value={form.cash_account_id} onChange={event => updateForm('cash_account_id', event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                    <option value="">Choose an account</option>
+                    {cashAccounts.map(account => <option key={account.cash_account_id} value={account.cash_account_id}>{account.name} · {account.account_type.replace('_', ' ')} · {money(Number(account.balance_minor), currency)}</option>)}
+                  </select>
+                </label>
+
+                <label className="space-y-1.5">
                   <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                     Payment method *
                   </span>
@@ -769,7 +805,7 @@ export default function Expenses({ business }: { business: Business }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || !cashAccounts.length}
                   className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
                 >
                   {saving ? 'Saving...' : editingExpense ? 'Save changes' : 'Save expense'}

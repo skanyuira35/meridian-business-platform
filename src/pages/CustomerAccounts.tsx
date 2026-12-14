@@ -185,20 +185,20 @@ export default function CustomerAccounts({ business }: { business: Business }) {
       const entries = ledger.filter(
         (entry) => entry.customer_contact_id === customer.id,
       )
-      const latest = entries[entries.length - 1]
+      const totalCharged = entries.reduce((sum, entry) => sum + Number(entry.debit_minor), 0)
+      const totalPaid = entries.reduce((sum, entry) => sum + Number(entry.credit_minor), 0)
+      const lastActivity = entries.reduce<string | null>((latest, entry) =>
+        !latest || new Date(entry.event_date).getTime() > new Date(latest).getTime()
+          ? entry.event_date
+          : latest,
+      null)
 
       return {
         ...customer,
-        balance_minor: Number(latest?.balance_minor ?? 0),
-        total_charged_minor: entries.reduce(
-          (sum, entry) => sum + Number(entry.debit_minor),
-          0,
-        ),
-        total_paid_minor: entries.reduce(
-          (sum, entry) => sum + Number(entry.credit_minor),
-          0,
-        ),
-        last_activity: latest?.event_date ?? null,
+        balance_minor: totalCharged - totalPaid,
+        total_charged_minor: totalCharged,
+        total_paid_minor: totalPaid,
+        last_activity: lastActivity,
       }
     })
   }, [customers, ledger])
@@ -220,7 +220,12 @@ export default function CustomerAccounts({ business }: { business: Business }) {
   const selectedEntries = ledger
     .filter((entry) => entry.customer_contact_id === selectedCustomerId)
     .slice()
-    .reverse()
+    .sort((a, b) => {
+      const dateDifference = new Date(b.event_date).getTime() - new Date(a.event_date).getTime()
+      if (dateDifference !== 0) return dateDifference
+      if (a.event_type !== b.event_type) return a.event_type === 'payment' ? -1 : 1
+      return b.event_id.localeCompare(a.event_id)
+    })
 
   const selectedSales = sales.filter(
     (sale) => sale.customer_contact_id === selectedCustomerId,
@@ -349,7 +354,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
           <p className="mt-1 text-xs text-slate-500">{customersOwing} customers with balances</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm text-slate-500">Credit sales</p>
+          <p className="text-sm text-slate-500">Customer sales</p>
           <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{formatMoney(totalCreditSales, business.currency_code)}</p>
           <p className="mt-1 text-xs text-slate-500">Completed sales to registered customers</p>
         </div>

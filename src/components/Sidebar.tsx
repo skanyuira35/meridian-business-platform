@@ -38,9 +38,9 @@ const links = [
   { to: '/help', label: 'Help & User Guide', icon: BookOpen },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen, onNavigate }: { mobileOpen: boolean; onNavigate: () => void }) {
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
         <span className="brand-mark">
           <Store size={19} />
@@ -65,6 +65,7 @@ export default function Sidebar() {
             key={to}
             to={to}
             end={to === '/'}
+            onClick={onNavigate}
             className={({ isActive }) =>
               `nav-link${isActive ? ' active' : ''}`
             }

@@ -1602,3 +1602,8 @@
   .settings-info-row{align-items:flex-start;flex-direction:column;gap:7px}
   .settings-info-row>span:last-child{text-align:left}
 }
+
+.onboarding-utility-links{display:flex;justify-content:center;gap:18px;margin-top:14px}
+.onboarding-utility-links a{color:#617a3b;font-size:10px;font-weight:700;text-decoration:none}
+.onboarding-utility-links a:hover{text-decoration:underline}
+@media(max-width:480px){.onboarding-utility-links{gap:13px;flex-wrap:wrap}}

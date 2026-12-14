@@ -32,6 +32,7 @@ export default function Auth() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { emailRedirectTo: window.location.href },
         })
 
         if (error) throw error

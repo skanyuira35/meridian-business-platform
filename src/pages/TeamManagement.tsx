@@ -58,7 +58,7 @@ export default function TeamManagement({ business }: { business: Business }) {
   const canManage = currentRole === 'owner' || currentRole === 'admin'
   const isOwner = currentRole === 'owner'
   const pendingInvitations = useMemo(
-    () => invitations.filter(invitation => invitation.status === 'pending'),
+    () => invitations.filter(invitation => invitation.status === 'pending' && new Date(invitation.expires_at).getTime() > Date.now()),
     [invitations],
   )
 

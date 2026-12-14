@@ -31,6 +31,14 @@ interface CatalogueItem {
   is_active: boolean
 }
 
+interface CashAccountOption {
+  cash_account_id: string
+  name: string
+  account_type: string
+  balance_minor: number | string
+  currency_code: string
+}
+
 interface Contact {
   id: string
   name: string
@@ -174,6 +182,7 @@ export default function Sales({ business }: { business: Business }) {
   const [sales, setSales] = useState<Sale[]>([])
   const [catalogue, setCatalogue] = useState<CatalogueItem[]>([])
   const [customers, setCustomers] = useState<Contact[]>([])
+  const [cashAccounts, setCashAccounts] = useState<CashAccountOption[]>([])
   const [role, setRole] = useState('')
 
   const [loading, setLoading] = useState(true)
@@ -195,6 +204,7 @@ export default function Sales({ business }: { business: Business }) {
 
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
+    cash_account_id: '',
     payment_method: 'cash',
     reference: '',
     notes: '',
@@ -212,7 +222,7 @@ export default function Sales({ business }: { business: Business }) {
     setLoading(true)
     setError('')
 
-    const [salesResult, catalogueResult, customersResult, roleResult] =
+    const [salesResult, catalogueResult, customersResult, cashAccountsResult, roleResult] =
       await Promise.all([
         supabase
           .from('sales')
@@ -236,6 +246,14 @@ export default function Sales({ business }: { business: Business }) {
           .order('name'),
 
         supabase
+          .from('cash_account_balances')
+          .select('cash_account_id, name, account_type, balance_minor, currency_code')
+          .eq('business_id', business.id)
+          .eq('is_active', true)
+          .eq('currency_code', business.currency_code)
+          .order('name'),
+
+        supabase
           .from('business_memberships')
           .select('role')
           .eq('business_id', business.id)
@@ -243,7 +261,7 @@ export default function Sales({ business }: { business: Business }) {
           .maybeSingle(),
       ])
 
-    if (salesResult.error || catalogueResult.error || customersResult.error) {
+    if (salesResult.error || catalogueResult.error || customersResult.error || cashAccountsResult.error) {
       setError(
         salesResult.error?.message ??
         catalogueResult.error?.message ??
@@ -257,6 +275,7 @@ export default function Sales({ business }: { business: Business }) {
     setSales((salesResult.data ?? []) as Sale[])
     setCatalogue((catalogueResult.data ?? []) as CatalogueItem[])
     setCustomers((customersResult.data ?? []) as Contact[])
+    setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
     setRole(roleResult.data?.role ?? '')
 
     setLoading(false)
@@ -556,6 +575,7 @@ export default function Sales({ business }: { business: Business }) {
 
     setPaymentForm({
       amount: (outstanding / 10 ** digits).toFixed(digits),
+      cash_account_id: cashAccounts[0]?.cash_account_id ?? '',
       payment_method: 'cash',
       reference: '',
       notes: '',
@@ -580,14 +600,20 @@ export default function Sales({ business }: { business: Business }) {
       return
     }
 
+    if (!paymentForm.cash_account_id) {
+      setError('Create or select an active cash account before recording this payment.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
     const { error: paymentError } = await supabase.rpc(
-      'record_sale_payment',
+      'record_sale_payment_to_account',
       {
         p_business_id: business.id,
         p_sale_id: selectedSale.id,
+        p_cash_account_id: paymentForm.cash_account_id,
         p_amount_minor: amount,
         p_payment_method: paymentForm.payment_method,
         p_reference: paymentForm.reference.trim() || null,
@@ -1291,6 +1317,14 @@ export default function Sales({ business }: { business: Business }) {
               </label>
 
               <label className="block text-sm font-medium">
+                Cash / bank account
+                <select required value={paymentForm.cash_account_id} onChange={(event) => setPaymentForm((prev) => ({ ...prev, cash_account_id: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                  <option value="">Choose an account</option>
+                  {cashAccounts.map((account) => <option key={account.cash_account_id} value={account.cash_account_id}>{account.name} · {account.account_type.replace('_', ' ')} · {formatMoney(account.balance_minor, business.currency_code)}</option>)}
+                </select>
+              </label>
+
+              <label className="block text-sm font-medium">
                 Payment method
                 <select
                   value={paymentForm.payment_method}
@@ -1343,7 +1377,7 @@ export default function Sales({ business }: { business: Business }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || !cashAccounts.length}
                   className="rounded-lg bg-slate-700 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {saving ? 'Recording...' : 'Record Payment'}

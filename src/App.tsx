@@ -17,6 +17,7 @@ import Catalogue from './pages/Catalogue'
 import CustomersSuppliers from './pages/CustomersSuppliers'
 import CustomerAccounts from './pages/CustomerAccounts'
 import SupplierAccounts from './pages/SupplierAccounts'
+import CashManagement from './pages/CashManagement'
 import Inventory from './pages/Inventory'
 import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'
@@ -278,6 +279,21 @@ export default function App() {
             />
 
 <Route
+              path="/cash-management"
+              element={
+                business ? (
+                  <CashManagement business={business} />
+                ) : (
+                  <Placeholder
+                    title="Bank & Cash Management"
+                    description="Manage cash, bank and mobile money accounts, record transactions and transfer funds."
+                    icon={<Landmark size={25} />}
+                  />
+                )
+              }
+            />
+
+            <Route
               path="/supplier-accounts"
               element={
                 business ? (

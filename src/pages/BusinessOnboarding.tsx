@@ -4,6 +4,7 @@ import { Building2, Check, ChevronDown, Store } from 'lucide-react'
 import { countries } from 'countries-list'
 import { getTimeZones } from '@vvo/tzdb'
 import { supabase } from '../lib/Supabase'
+import { Link } from 'react-router-dom'
 import type { BusinessType } from '../types/business'
 
 interface Props {
@@ -284,6 +285,10 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
         <p className="onboarding-secure">
           Your business data is private to you and the members you authorize.
         </p>
+        <nav className="onboarding-utility-links" aria-label="Account resources">
+          <Link to="/settings">Account settings</Link>
+          <Link to="/settings/help">Help & User Guide</Link>
+        </nav>
       </section>
     </main>
   )

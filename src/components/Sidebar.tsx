@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   Store,
   Users,
+  Wallet,
 } from 'lucide-react'
 
 const links = [
@@ -22,6 +23,7 @@ const links = [
   { to: '/purchases', label: 'Purchases & Plans', icon: ShoppingBasket },
   { to: '/purchase-orders', label: 'Purchase Orders', icon: ClipboardList },
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
+  { to: '/customer-accounts', label: 'Customer Accounts', icon: Wallet },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },

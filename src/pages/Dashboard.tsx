@@ -184,7 +184,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
           {business ? `Here is what is happening at ${business.name}.` : 'Your business workspace at a glance.'}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="dashboard-actions flex items-center gap-2">
         {business && (
           <button
             type="button"
@@ -206,14 +206,14 @@ export default function Dashboard({ business }: { business?: Business | null }) 
       </div>
     )}
 
-    <section className="stats-grid" aria-label="Business summary">
+    <section className="stats-grid dashboard-stats" aria-label="Business summary">
       <StatCard label="Today's sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : `${todaySales.length} completed sales today`} icon={<CreditCard size={18}/>} tone="blue" />
       <StatCard label="Monthly expenses" value={loading ? 'Loading…' : formatMoney(monthlyExpenses, currency)} note="Recorded this month" icon={<Wallet size={18}/>} tone="amber" />
       <StatCard label="Products in stock" value={loading ? '…' : String(productsInStock)} note={loading ? 'Updating stock' : `${totalUnitsInStock} total units on hand`} icon={<Boxes size={18}/>} tone="blue" />
       <StatCard label="Recent sales" value={loading ? '…' : String(recentSales.length)} note="Latest completed transactions shown below" icon={<ShoppingBag size={18}/>} tone="green" />
     </section>
 
-    <section className="content-grid">
+    <section className="content-grid dashboard-content">
       <article className="panel activity-panel">
         <div className="panel-heading">
           <div><h2>Recent sales</h2><p>Latest completed transactions from your business.</p></div>

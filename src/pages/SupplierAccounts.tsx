@@ -20,6 +20,13 @@ interface Business {
   currency_code: string
 }
 
+interface CashAccountOption {
+  cash_account_id: string
+  name: string
+  account_type: string
+  balance_minor: number | string
+}
+
 interface Supplier {
   id: string
   name: string
@@ -123,6 +130,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
   const [invoices, setInvoices] = useState<SupplierInvoice[]>([])
   const [ledger, setLedger] = useState<LedgerEntry[]>([])
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
+  const [cashAccounts, setCashAccounts] = useState<CashAccountOption[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -144,6 +152,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
   })
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
+    cash_account_id: '',
     payment_method: 'bank_transfer',
     reference: '',
     notes: '',
@@ -157,7 +166,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
     }
     setLoading(true)
     setError('')
-    const [suppliersResult, invoicesResult, ledgerResult, ordersResult] = await Promise.all([
+    const [suppliersResult, invoicesResult, ledgerResult, ordersResult, cashAccountsResult] = await Promise.all([
       supabase.from('business_contacts')
         .select('id, name, is_active')
         .eq('business_id', business.id)
@@ -176,9 +185,15 @@ export default function SupplierAccounts({ business }: { business: Business }) {
         .eq('business_id', business.id)
         .in('status', ['partially_received', 'received'])
         .order('order_date', { ascending: false }),
+      supabase.from('cash_account_balances')
+        .select('cash_account_id, name, account_type, balance_minor')
+        .eq('business_id', business.id)
+        .eq('is_active', true)
+        .eq('currency_code', business.currency_code)
+        .order('name'),
     ])
     const firstError = suppliersResult.error ?? invoicesResult.error ??
-      ledgerResult.error ?? ordersResult.error
+      ledgerResult.error ?? ordersResult.error ?? cashAccountsResult.error
     if (firstError) {
       setError(firstError.message)
       setLoading(false)
@@ -188,6 +203,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
     setInvoices((invoicesResult.data ?? []) as SupplierInvoice[])
     setLedger((ledgerResult.data ?? []) as LedgerEntry[])
     setOrders((ordersResult.data ?? []) as PurchaseOrder[])
+    setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
     setLoading(false)
   }
 
@@ -312,6 +328,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
     setPaymentInvoice(invoice)
     setPaymentForm({
       amount: (balance / 10 ** digits).toFixed(digits),
+      cash_account_id: cashAccounts[0]?.cash_account_id ?? '',
       payment_method: 'bank_transfer',
       reference: '',
       notes: '',
@@ -332,11 +349,16 @@ export default function SupplierAccounts({ business }: { business: Business }) {
       setError('Payment cannot exceed this invoice’s outstanding balance.')
       return
     }
+    if (!paymentForm.cash_account_id) {
+      setError('Create or select an active cash account before recording this payment.')
+      return
+    }
     setSaving(true)
     setError('')
-    const { error: paymentError } = await supabase.rpc('record_supplier_invoice_payment', {
+    const { error: paymentError } = await supabase.rpc('record_supplier_invoice_payment_to_account', {
       p_business_id: business.id,
       p_invoice_id: paymentInvoice.id,
+      p_cash_account_id: paymentForm.cash_account_id,
       p_amount_minor: amount,
       p_payment_method: paymentForm.payment_method,
       p_reference: paymentForm.reference.trim() || null,
@@ -421,7 +443,7 @@ export default function SupplierAccounts({ business }: { business: Business }) {
 
       {paymentInvoice && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><section className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900"><div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Record supplier payment</h2><p className="mt-1 text-sm text-slate-500">{paymentInvoice.invoice_number}</p></div><button type="button" onClick={() => setPaymentInvoice(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close payment dialog"><X size={18} /></button></div>
         <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"><div className="flex justify-between gap-3"><span className="text-slate-500">Invoice total</span><strong>{formatMoney(paymentInvoice.total_minor, business.currency_code)}</strong></div><div className="mt-2 flex justify-between gap-3"><span className="text-slate-500">Already paid</span><strong>{formatMoney(paymentInvoice.amount_paid_minor, business.currency_code)}</strong></div><div className="mt-2 flex justify-between gap-3"><span className="text-slate-500">Outstanding</span><strong className="text-amber-600">{formatMoney(Number(paymentInvoice.total_minor) - Number(paymentInvoice.amount_paid_minor), business.currency_code)}</strong></div></div>
-        <form onSubmit={(event) => void recordPayment(event)} className="mt-4 space-y-4"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Amount paid ({business.currency_code})<input required inputMode="decimal" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="0.00" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Payment method<select value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Reference (optional)<input maxLength={160} value={paymentForm.reference} onChange={(event) => setPaymentForm((current) => ({ ...current, reference: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Notes (optional)<textarea rows={3} maxLength={1000} value={paymentForm.notes} onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" /></label><div className="flex justify-end gap-2 pt-2"><button type="button" disabled={saving} onClick={() => setPaymentInvoice(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700">Cancel</button><button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save payment'}</button></div></form>
+        <form onSubmit={(event) => void recordPayment(event)} className="mt-4 space-y-4"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Amount paid ({business.currency_code})<input required inputMode="decimal" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" placeholder="0.00" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Cash / bank account<select required value={paymentForm.cash_account_id} onChange={(event) => setPaymentForm((current) => ({ ...current, cash_account_id: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700"><option value="">Choose an account</option>{cashAccounts.map((account) => <option key={account.cash_account_id} value={account.cash_account_id}>{account.name} · {account.account_type.replace('_', ' ')} · {formatMoney(account.balance_minor, business.currency_code)}</option>)}</select></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Payment method<select value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Reference (optional)<input maxLength={160} value={paymentForm.reference} onChange={(event) => setPaymentForm((current) => ({ ...current, reference: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Notes (optional)<textarea rows={3} maxLength={1000} value={paymentForm.notes} onChange={(event) => setPaymentForm((current) => ({ ...current, notes: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700" /></label><div className="flex justify-end gap-2 pt-2"><button type="button" disabled={saving} onClick={() => setPaymentInvoice(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700">Cancel</button><button type="submit" disabled={saving || !cashAccounts.length} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save payment'}</button></div></form>
       </section></div>}
     </div>
   )

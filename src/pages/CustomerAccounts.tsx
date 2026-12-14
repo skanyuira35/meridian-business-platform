@@ -90,14 +90,14 @@ function toMinorUnits(value: string, currency: string): string | null {
   const digits = currencyDigits(currency)
   const input = value.trim()
 
-  if (!/^\\d+(\\.\\d+)?$/.test(input)) return null
+  if (!/^\d+(\.\d+)?$/.test(input)) return null
 
   const [whole, fraction = ''] = input.split('.')
   if (fraction.length > digits) return null
 
   return (
     whole + (fraction + '0'.repeat(digits)).slice(0, digits)
-  ).replace(/^0+(?=\\d)/, '')
+  ).replace(/^0+(?=\d)/, '')
 }
 
 function formatDate(value: string): string {

@@ -2,6 +2,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   BarChart3,
+  BookOpen,
   Banknote,
   Boxes,
   ClipboardList,
@@ -34,6 +35,7 @@ const links = [
   { to: '/team', label: 'Team', icon: Users },
   { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/help', label: 'Help & User Guide', icon: BookOpen },
 ]
 
 export default function Sidebar() {

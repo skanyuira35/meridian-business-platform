@@ -355,7 +355,7 @@ export default function CashManagement({ business }: { business: Business }) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">This version tracks opening balances, manually recorded money movements and account transfers. Sales receipts, recorded expenses, customer payments and supplier payments are not automatically connected yet. Do not enter those same transactions here; we'll connect those workflows in the next integration step.</div>
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Sales receipts, customer repayments, supplier payments and recorded expenses now update their selected cash accounts automatically. Use manual movements only for deposits, withdrawals or adjustments that are not already recorded elsewhere in SKM. Do not enter the same payment twice.</div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
       {notice && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</div>}
 

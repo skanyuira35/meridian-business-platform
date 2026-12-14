@@ -101,7 +101,7 @@ export default function Reports({ business }: { business: Business }) {
     start.setDate(start.getDate() - Number(period) + 1)
     const startDate = start.toISOString().slice(0, 10)
 
-    const [salesResult, purchaseResult, stockResult] = await Promise.all([
+    const [salesResult, purchaseResult, stockResult, expensesResult] = await Promise.all([
       supabase
         .from('sales')
         .select('id, sale_number, sale_date, subtotal_minor, discount_minor, tax_minor, total_minor, amount_paid_minor')

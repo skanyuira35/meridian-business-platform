@@ -25,6 +25,7 @@ import Placeholder from './pages/Placeholder'
 import Sales from './pages/Sales'
 import Reports from './pages/Reports'
 import Expenses from './pages/Expenses'
+import TeamManagement from './pages/TeamManagement'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -72,6 +73,9 @@ export default function App() {
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')
+  const [invitationToken, setInvitationToken] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? '')
+  const [invitationLoading, setInvitationLoading] = useState(false)
+  const [invitationError, setInvitationError] = useState('')
 
   const loadBusiness = useCallback(async () => {
     if (!supabase || !user) return
@@ -97,15 +101,48 @@ export default function App() {
   }, [user])
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !user) {
-      setBusiness(null)
+    if (!isSupabaseConfigured || !user || invitationToken) {
+      if (!user) setBusiness(null)
       setBusinessLoading(false)
       setBusinessError('')
       return
     }
 
     void loadBusiness()
-  }, [user, loadBusiness])
+  }, [user, loadBusiness, invitationToken])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user || !invitationToken || !supabase) return
+
+    let active = true
+
+    async function acceptInvitation() {
+      setInvitationLoading(true)
+      setInvitationError('')
+
+      const { error } = await supabase.rpc('accept_business_invitation', {
+        p_token: invitationToken,
+      })
+
+      if (!active) return
+
+      if (error) {
+        setInvitationError(error.message)
+      } else {
+        window.history.replaceState({}, '', window.location.pathname)
+        setInvitationToken('')
+        await loadBusiness()
+      }
+
+      if (active) setInvitationLoading(false)
+    }
+
+    void acceptInvitation()
+
+    return () => {
+      active = false
+    }
+  }, [user, invitationToken, loadBusiness])
 
   async function handleSignOut() {
     if (!supabase) return
@@ -123,6 +160,21 @@ export default function App() {
 
   if (isSupabaseConfigured && !user) {
     return <Auth />
+  }
+
+  if (isSupabaseConfigured && user && invitationLoading) {
+    return <div className="auth-loading">Accepting your business invitation...</div>
+  }
+
+  if (isSupabaseConfigured && user && invitationError) {
+    return (
+      <main className="business-check-error">
+        <h1>We couldn't accept this invitation.</h1>
+        <p>{invitationError}</p>
+        <p>Check that you are signed in with the email address the invitation was sent to. If it has expired, ask the business owner for a new link.</p>
+        <button type="button" onClick={handleSignOut}>Sign out and switch account</button>
+      </main>
+    )
   }
 
   if (isSupabaseConfigured && user && businessLoading) {
@@ -188,6 +240,8 @@ export default function App() {
         <div className="page-content">
           <Routes>
             <Route path="/" element={<Dashboard business={business} />} />
+
+            <Route path="/team" element={business ? <TeamManagement business={business} /> : <Placeholder title="Team Management" description="Invite staff and manage business access." icon={<Users size={25} />} />} />
 
             <Route
               path="/inventory"

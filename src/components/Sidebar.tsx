@@ -2,7 +2,6 @@
 import { NavLink } from 'react-router-dom'
 import {
   BarChart3,
-  BookOpen,
   Banknote,
   Boxes,
   ClipboardList,
@@ -35,12 +34,11 @@ const links = [
   { to: '/team', label: 'Team', icon: Users },
   { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/help', label: 'Help & User Guide', icon: BookOpen },
 ]
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen, onNavigate, businessName }: { mobileOpen: boolean; onNavigate: () => void; businessName?: string }) {
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
         <span className="brand-mark">
           <Store size={19} />
@@ -53,8 +51,8 @@ export default function Sidebar() {
       <div className="business-switcher">
         <span className="business-avatar">N</span>
         <span>
-          <strong>My business</strong>
-          <small>Retail workspace</small>
+          <strong>{businessName || 'Workspace setup'}</strong>
+          <small>{businessName ? 'Business workspace' : 'No business selected'}</small>
         </span>
         <span className="switcher-caret">⌄</span>
       </div>
@@ -65,6 +63,7 @@ export default function Sidebar() {
             key={to}
             to={to}
             end={to === '/'}
+            onClick={onNavigate}
             className={({ isActive }) =>
               `nav-link${isActive ? ' active' : ''}`
             }

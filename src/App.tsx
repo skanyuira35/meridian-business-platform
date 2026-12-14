@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import {
   BarChart3,
   Boxes,
+  CreditCard,
   ReceiptText,
   Settings,
   ShoppingCart,
@@ -13,6 +14,7 @@ import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import Catalogue from './pages/Catalogue'
 import CustomersSuppliers from './pages/CustomersSuppliers'
+import CustomerAccounts from './pages/CustomerAccounts'
 import Inventory from './pages/Inventory'
 import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'

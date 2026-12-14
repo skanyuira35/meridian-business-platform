@@ -9,6 +9,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [resending, setResending] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,6 +55,34 @@ export default function Auth() {
       setError(err instanceof Error ? err.message : 'Something went wrong.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function resendConfirmation() {
+    if (!supabase) {
+      setError('Authentication is not configured yet. Please try again later.')
+      return
+    }
+    if (!email.trim()) {
+      setError('Enter your email address first.')
+      return
+    }
+
+    setError('')
+    setMessage('')
+    setResending(true)
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.href },
+      })
+      if (error) throw error
+      setMessage('If this account still needs email confirmation, a new confirmation link has been requested. Check your inbox and spam folder.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not request another confirmation email.')
+    } finally {
+      setResending(false)
     }
   }
 
@@ -103,6 +132,11 @@ export default function Auth() {
 
           {error && <p className="auth-error" role="alert">{error}</p>}
           {message && <p className="auth-message" role="status">{message}</p>}
+          {mode === 'signup' && (
+            <button type="button" onClick={resendConfirmation} disabled={loading || resending}>
+              {resending ? 'Requesting...' : 'Resend confirmation email'}
+            </button>
+          )}
 
           <button type="submit" disabled={loading}>
             {loading

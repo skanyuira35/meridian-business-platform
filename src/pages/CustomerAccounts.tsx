@@ -19,6 +19,13 @@ interface Business {
   currency_code: string
 }
 
+interface CashAccountOption {
+  cash_account_id: string
+  name: string
+  account_type: string
+  balance_minor: number | string
+}
+
 interface Customer {
   id: string
   name: string
@@ -112,6 +119,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [ledger, setLedger] = useState<LedgerEntry[]>([])
   const [sales, setSales] = useState<CustomerSale[]>([])
+  const [cashAccounts, setCashAccounts] = useState<CashAccountOption[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -122,6 +130,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
   const [selectedSale, setSelectedSale] = useState<CustomerSale | null>(null)
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
+    cash_account_id: '',
     payment_method: 'cash',
     reference: '',
     notes: '',
@@ -137,7 +146,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
     setLoading(true)
     setError('')
 
-    const [customersResult, ledgerResult, salesResult] = await Promise.all([
+    const [customersResult, ledgerResult, salesResult, cashAccountsResult] = await Promise.all([
       supabase
         .from('business_contacts')
         .select('id, name, is_active')
@@ -156,13 +165,20 @@ export default function CustomerAccounts({ business }: { business: Business }) {
         .eq('status', 'completed')
         .not('customer_contact_id', 'is', null)
         .order('sale_date', { ascending: false }),
+      supabase.from('cash_account_balances')
+        .select('cash_account_id, name, account_type, balance_minor')
+        .eq('business_id', business.id)
+        .eq('is_active', true)
+        .eq('currency_code', business.currency_code)
+        .order('name'),
     ])
 
-    if (customersResult.error || ledgerResult.error || salesResult.error) {
+    if (customersResult.error || ledgerResult.error || salesResult.error || cashAccountsResult.error) {
       setError(
         customersResult.error?.message ??
         ledgerResult.error?.message ??
         salesResult.error?.message ??
+        cashAccountsResult.error?.message ??
         'Could not load customer accounts.',
       )
       setLoading(false)
@@ -172,6 +188,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
     setCustomers((customersResult.data ?? []) as Customer[])
     setLedger((ledgerResult.data ?? []) as LedgerEntry[])
     setSales((salesResult.data ?? []) as CustomerSale[])
+    setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
     setLoading(false)
   }
 
@@ -261,6 +278,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
     setSelectedSale(sale)
     setPaymentForm({
       amount: (balance / 10 ** digits).toFixed(digits),
+      cash_account_id: cashAccounts[0]?.cash_account_id ?? '',
       payment_method: 'cash',
       reference: '',
       notes: '',
@@ -286,12 +304,18 @@ export default function CustomerAccounts({ business }: { business: Business }) {
       return
     }
 
+    if (!paymentForm.cash_account_id) {
+      setError('Create or select an active cash account before recording this payment.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
-    const { error: paymentError } = await supabase.rpc('record_sale_payment', {
+    const { error: paymentError } = await supabase.rpc('record_sale_payment_to_account', {
       p_business_id: business.id,
       p_sale_id: selectedSale.id,
+      p_cash_account_id: paymentForm.cash_account_id,
       p_amount_minor: amount,
       p_payment_method: paymentForm.payment_method,
       p_reference: paymentForm.reference.trim() || null,
@@ -570,6 +594,13 @@ export default function CustomerAccounts({ business }: { business: Business }) {
                 />
               </label>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                Cash / bank account
+                <select required value={paymentForm.cash_account_id} onChange={(event) => setPaymentForm((current) => ({ ...current, cash_account_id: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2.5 dark:border-slate-700">
+                  <option value="">Choose an account</option>
+                  {cashAccounts.map((account) => <option key={account.cash_account_id} value={account.cash_account_id}>{account.name} · {account.account_type.replace('_', ' ')} · {formatMoney(account.balance_minor, business.currency_code)}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                 Payment method
                 <select
                   value={paymentForm.payment_method}
@@ -593,7 +624,7 @@ export default function CustomerAccounts({ business }: { business: Business }) {
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" disabled={saving} onClick={() => setSelectedSale(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700">Cancel</button>
-                <button type="submit" disabled={saving} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save payment'}</button>
+                <button type="submit" disabled={saving || !cashAccounts.length} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? 'Saving…' : 'Save payment'}</button>
               </div>
             </form>
           </section>

@@ -77,6 +77,15 @@ export default function App() {
     setMobileMenuOpen(false)
   }, [location.pathname])
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [mobileMenuOpen])
+
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')

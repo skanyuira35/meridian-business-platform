@@ -1,10 +1,11 @@
-
+import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowUpRight,
   Boxes,
   ClipboardList,
   CreditCard,
   PackagePlus,
+  RefreshCw,
   ShoppingBag,
   ShoppingCart,
   Wallet,
@@ -12,37 +13,234 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StatCard from '../components/StatCard'
+import { supabase } from '../lib/Supabase'
 
-export default function Dashboard() {
+interface Business {
+  id: string
+  name: string
+  currency_code: string
+  timezone: string
+}
+
+interface Sale {
+  id: string
+  sale_number: string
+  sale_date: string
+  total_minor: number | string
+  status: string
+}
+
+interface Expense {
+  amount_minor: number | string
+}
+
+interface StockRow {
+  quantity_on_hand: number | string
+}
+
+function dateKeyInTimezone(date: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone || 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function addDays(dateKey: string, days: number) {
+  const date = new Date(dateKey + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+function formatMoney(value: number, currency: string) {
+  try {
+    const digits = new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+    }).resolvedOptions().maximumFractionDigits
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value / 10 ** digits)
+  } catch {
+    return `${currency} ${(value / 100).toFixed(2)}`
+  }
+}
+
+function formatSaleDate(value: string, timezone: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: timezone || 'UTC',
+  }).format(date)
+}
+
+export default function Dashboard({ business }: { business?: Business | null }) {
+  const [todaySales, setTodaySales] = useState<Sale[]>([])
+  const [recentSales, setRecentSales] = useState<Sale[]>([])
+  const [monthlyExpenses, setMonthlyExpenses] = useState(0)
+  const [stockRows, setStockRows] = useState<StockRow[]>([])
+  const [loading, setLoading] = useState(Boolean(business))
+  const [error, setError] = useState('')
+
+  const currency = business?.currency_code || 'KES'
+  const timezone = business?.timezone || 'Africa/Nairobi'
+
+  const loadDashboard = useCallback(async () => {
+    if (!supabase || !business) {
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    const today = dateKeyInTimezone(new Date(), timezone)
+    const tomorrow = addDays(today, 1)
+    const monthStart = today.slice(0, 7) + '-01'
+
+    const [todayResult, recentResult, expensesResult, stockResult] = await Promise.all([
+      supabase
+        .from('sales')
+        .select('id, sale_number, sale_date, total_minor, status')
+        .eq('business_id', business.id)
+        .eq('status', 'completed')
+        .gte('sale_date', today + 'T00:00:00')
+        .lt('sale_date', tomorrow + 'T00:00:00')
+        .order('sale_date', { ascending: false }),
+
+      supabase
+        .from('sales')
+        .select('id, sale_number, sale_date, total_minor, status')
+        .eq('business_id', business.id)
+        .eq('status', 'completed')
+        .order('created_at', { ascending: false })
+        .limit(5),
+
+      supabase
+        .from('business_expenses')
+        .select('amount_minor')
+        .eq('business_id', business.id)
+        .gte('expense_date', monthStart),
+
+      supabase
+        .from('inventory_stock')
+        .select('quantity_on_hand')
+        .eq('business_id', business.id),
+    ])
+
+    const firstError =
+      todayResult.error ||
+      recentResult.error ||
+      expensesResult.error ||
+      stockResult.error
+
+    if (firstError) {
+      setError(firstError.message)
+    } else {
+      setTodaySales((todayResult.data ?? []) as Sale[])
+      setRecentSales((recentResult.data ?? []) as Sale[])
+      setMonthlyExpenses(
+        (expensesResult.data ?? []).reduce(
+          (sum, expense) => sum + Number((expense as Expense).amount_minor),
+          0,
+        ),
+      )
+      setStockRows((stockResult.data ?? []) as StockRow[])
+    }
+
+    setLoading(false)
+  }, [business?.id, timezone])
+
+  useEffect(() => {
+    void loadDashboard()
+  }, [loadDashboard])
+
+  const todayRevenue = todaySales.reduce(
+    (sum, sale) => sum + Number(sale.total_minor),
+    0,
+  )
+  const productsInStock = stockRows.filter(
+    item => Number(item.quantity_on_hand) > 0,
+  ).length
+  const totalUnitsInStock = stockRows.reduce(
+    (sum, item) => sum + Number(item.quantity_on_hand),
+    0,
+  )
+
   return <>
     <div className="page-heading">
       <div>
-        <p className="eyebrow">THURSDAY, YOUR BUSINESS AT A GLANCE</p>
-        <h1>Good morning 👋</h1>
-        <p className="page-subtitle">Here is what is happening with your business today.</p>
+        <p className="eyebrow">BUSINESS AT A GLANCE</p>
+        <h1>Good day 👋</h1>
+        <p className="page-subtitle">
+          {business ? `Here is what is happening at ${business.name}.` : 'Your business workspace at a glance.'}
+        </p>
       </div>
-      <Link className="primary-button" to="/sales"><ShoppingBag size={17}/> Record a sale</Link>
+      <div className="flex items-center gap-2">
+        {business && (
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        )}
+        <Link className="primary-button" to="/sales"><ShoppingBag size={17}/> Record a sale</Link>
+      </div>
     </div>
 
+    {error && (
+      <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        Could not load dashboard data: {error}
+      </div>
+    )}
+
     <section className="stats-grid" aria-label="Business summary">
-      <StatCard label="Today's sales" value="KSh 0.00" note="No sales recorded today" icon={<CreditCard size={18}/>} tone="blue" />
-      <StatCard label="Gross profit" value="KSh 0.00" note="Based on recorded sales" icon={<ArrowUpRight size={18}/>} tone="green" />
-      <StatCard label="Total expenses" value="KSh 0.00" note="Recorded this month" icon={<Wallet size={18}/>} tone="amber" />
-      <StatCard label="Products in stock" value="0" note="Add products to get started" icon={<Boxes size={18}/>} tone="blue" />
+      <StatCard label="Today's sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : `${todaySales.length} completed sales today`} icon={<CreditCard size={18}/>} tone="blue" />
+      <StatCard label="Monthly expenses" value={loading ? 'Loading…' : formatMoney(monthlyExpenses, currency)} note="Recorded this month" icon={<Wallet size={18}/>} tone="amber" />
+      <StatCard label="Products in stock" value={loading ? '…' : String(productsInStock)} note={loading ? 'Updating stock' : `${totalUnitsInStock} total units on hand`} icon={<Boxes size={18}/>} tone="blue" />
+      <StatCard label="Recent sales" value={loading ? '…' : String(recentSales.length)} note="Latest completed transactions shown below" icon={<ShoppingBag size={18}/>} tone="green" />
     </section>
 
     <section className="content-grid">
       <article className="panel activity-panel">
         <div className="panel-heading">
-          <div><h2>Sales activity</h2><p>Your recent business activity will appear here.</p></div>
-          <Link className="text-button" to="/reports">View reports <ArrowUpRight size={15}/></Link>
+          <div><h2>Recent sales</h2><p>Latest completed transactions from your business.</p></div>
+          <Link className="text-button" to="/sales">View sales <ArrowUpRight size={15}/></Link>
         </div>
-        <div className="empty-state">
-          <span className="empty-icon"><ShoppingBag size={23}/></span>
-          <strong>No sales yet</strong>
-          <p>When you record your first sale, your activity will show up here.</p>
-          <Link className="outline-button" to="/sales">Explore sales <ArrowUpRight size={15}/></Link>
-        </div>
+        {loading ? (
+          <div className="empty-state"><RefreshCw className="animate-spin" size={22}/><p>Loading recent sales…</p></div>
+        ) : recentSales.length === 0 ? (
+          <div className="empty-state">
+            <span className="empty-icon"><ShoppingBag size={23}/></span>
+            <strong>No completed sales yet</strong>
+            <p>Once you complete a sale, it will appear here.</p>
+            <Link className="outline-button" to="/sales">Explore sales <ArrowUpRight size={15}/></Link>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {recentSales.map(sale => (
+              <div key={sale.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <strong className="text-sm text-slate-800">{sale.sale_number}</strong>
+                  <p className="text-xs text-slate-500">{formatSaleDate(sale.sale_date, timezone)}</p>
+                </div>
+                <strong className="text-sm text-slate-900">{formatMoney(Number(sale.total_minor), currency)}</strong>
+              </div>
+            ))}
+          </div>
+        )}
       </article>
 
       <article className="panel quick-panel">
@@ -86,7 +284,7 @@ export default function Dashboard() {
 
     <div className="foundation-note">
       <span className="note-dot"/>
-      <span><strong>Your workspace is ready.</strong> Add your business details and first products to begin. Sample figures are not used in your records.</span>
+      <span><strong>Live business data.</strong> Figures are loaded from your business records and reflect the selected business workspace.</span>
     </div>
   </>
 }

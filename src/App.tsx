@@ -260,7 +260,22 @@ export default function App() {
                 )
               }
             />
-             <Route
+                          <Route
+              path="/customer-accounts"
+              element={
+                business ? (
+                  <CustomerAccounts business={business} />
+                ) : (
+                  <Placeholder
+                    title="Customer Accounts"
+                    description="Track customer credit, repayments and account statements."
+                    icon={<CreditCard size={25} />}
+                  />
+                )
+              }
+            />
+
+<Route
               path="/sales"
               element={
                 business ? (

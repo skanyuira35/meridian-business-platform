@@ -87,12 +87,13 @@ export default function App() {
     let businessQuery = supabase
       .from('businesses')
       .select('id, name, business_type, country_code, currency_code, timezone')
-      .order('created_at', { ascending: true })
-      .limit(1)
 
     if (preferredBusinessId) businessQuery = businessQuery.eq('id', preferredBusinessId)
 
-    const { data, error } = await businessQuery.maybeSingle()
+    const { data, error } = await businessQuery
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
 
     if (error) {
       setBusinessError(error.message)

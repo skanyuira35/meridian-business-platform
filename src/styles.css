@@ -1483,3 +1483,46 @@
 .subscription-loading{min-height:300px;display:flex;align-items:center;justify-content:center;gap:9px;color:#7c8798;font-size:12px}
 @media(max-width:1100px){.subscription-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.subscription-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.subscription-heading{align-items:flex-start;flex-direction:column}.subscription-heading h1{font-size:24px}.subscription-secondary-button{width:100%}.subscription-current{align-items:flex-start;flex-wrap:wrap;padding:15px}.subscription-current-status{width:100%;align-items:flex-start;text-align:left;padding-left:62px}.subscription-plan-grid{grid-template-columns:1fr}.subscription-addon-grid{grid-template-columns:1fr}.subscription-addon-card{align-items:flex-start;flex-wrap:wrap}.subscription-addon-copy{flex-basis:calc(100% - 50px)}.subscription-addon-button,.subscription-addon-included,.subscription-addon-status{margin-left:47px}.subscription-stats{gap:8px}.subscription-stats>div{padding:11px}.subscription-stats strong{font-size:11px}.subscription-history-row{align-items:flex-start}.subscription-history-status{max-width:95px}}
+
+
+/* SKM Help & User Guide */
+.help-guide-page{max-width:1120px;margin:0 auto}
+.help-guide-hero{padding:30px;background:#fff;border:1px solid #e8edf3;border-radius:14px;box-shadow:0 2px 8px #1d2b3d05}
+.help-guide-hero-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:#edf3ff;color:#5578c9;margin-bottom:18px}
+.help-guide-hero h1{font-size:28px;letter-spacing:-.8px;color:#192538;margin:0}
+.help-guide-hero>p:not(.eyebrow){font-size:12px;color:#7c8798;margin:8px 0 20px}
+.help-guide-search{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #e1e6ee;border-radius:9px;color:#8793a4;max-width:650px}
+.help-guide-search input{width:100%;border:0;outline:0;background:transparent;color:#263449;font:inherit;font-size:12px}
+.help-guide-categories{display:flex;gap:8px;overflow-x:auto;padding:18px 0}
+.help-guide-categories button{white-space:nowrap;border:1px solid #e1e6ee;background:#fff;color:#68778b;border-radius:20px;padding:8px 12px;font-size:10px}
+.help-guide-categories button.selected{background:#182638;border-color:#182638;color:#fff}
+.help-guide-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-items:start}
+.help-guide-list{display:grid;gap:9px}
+.help-guide-list-heading{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 8px}
+.help-guide-list-heading strong{font-size:12px;color:#344257}
+.help-guide-list-heading span{font-size:10px;color:#929cab}
+.help-guide-item{background:#fff;border:1px solid #e8edf3;border-radius:10px;overflow:hidden}
+.help-guide-item.open{border-color:#d6dfeb}
+.help-guide-item-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 17px;border:0;background:#fff;text-align:left;color:#65758b}
+.help-guide-item-trigger>span{display:grid;gap:4px}
+.help-guide-item-trigger small{font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:#8c98a8}
+.help-guide-item-trigger strong{font-size:13px;color:#263449}
+.help-guide-item-trigger em{font-size:10px;font-style:normal;color:#8994a3}
+.help-guide-item-content{padding:0 19px 18px;color:#66758a}
+.help-guide-item-content h3{font-size:11px;color:#344257;margin:3px 0 10px}
+.help-guide-item-content ol{padding-left:20px;margin:0;display:grid;gap:9px}
+.help-guide-item-content li{font-size:11px;line-height:1.65;padding-left:3px}
+.help-guide-tip{margin-top:15px;padding:13px 14px;background:#f5f7fb;border-radius:8px}
+.help-guide-tip strong{font-size:10px;color:#52647d}
+.help-guide-tip ul{padding-left:17px;margin:7px 0 0;display:grid;gap:5px}
+.help-guide-tip li{font-size:10px}
+.help-guide-inline-link{display:inline-flex;align-items:center;gap:6px;margin-top:13px;color:#526f9c;text-decoration:none;font-size:10px;font-weight:650}
+.help-guide-aside{background:#101827;color:#d9e1ed;border-radius:11px;padding:18px;position:sticky;top:20px}
+.help-guide-aside strong{font-size:12px;color:#f5f7fb}
+.help-guide-aside p{font-size:10px;line-height:1.7;color:#aab6c7;margin:8px 0 0}
+.help-guide-aside .help-guide-inline-link{color:#d9f36a}
+.help-guide-aside-divider{height:1px;background:#2a3546;margin:17px 0}
+.help-guide-empty{background:#fff;border:1px solid #e8edf3;border-radius:10px;padding:28px;text-align:center;color:#8994a3;font-size:11px}
+.help-guide-footnote{font-size:10px;color:#929cab;line-height:1.6;margin-top:16px}
+@media(max-width:850px){.help-guide-layout{grid-template-columns:1fr}.help-guide-aside{position:static}.help-guide-hero{padding:23px}}
+@media(max-width:650px){.help-guide-hero h1{font-size:24px}.help-guide-list-heading{align-items:flex-start;flex-direction:column;gap:4px}.help-guide-item-trigger{padding:13px}.help-guide-item-content{padding:0 14px 15px}}

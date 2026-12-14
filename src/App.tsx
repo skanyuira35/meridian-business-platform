@@ -1,11 +1,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3,
   Boxes,
   CreditCard,
   Landmark,
+  Menu,
+  X,
   ReceiptText,
   Settings,
   ShoppingCart,
@@ -72,6 +74,21 @@ const modules = [
 
 export default function App() {
   const { user, loading } = useAuth()
+  const location = useLocation()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  useEffect(() => {
+    setMobileMenuOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [mobileMenuOpen])
 
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
@@ -221,10 +238,12 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} />
+      {mobileMenuOpen && <button className="mobile-drawer-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <main className="main-area">
         <header className="topbar">
+          <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}>{mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           <span className="mobile-brand">SKM</span>
           <span className="topbar-label">Business workspace</span>
 

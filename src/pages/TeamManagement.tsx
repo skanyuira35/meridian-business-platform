@@ -72,28 +72,30 @@ export default function TeamManagement({ business }: { business: Business }) {
     setLoading(true)
     setError('')
 
-    const [teamResult, invitationResult] = await Promise.all([
-      supabase.rpc('list_business_team', { p_business_id: business.id }),
-      supabase.rpc('list_business_invitations', { p_business_id: business.id }),
-    ])
+    const { data: teamData, error: teamError } = await supabase.rpc('list_business_team', {
+      p_business_id: business.id,
+    })
 
-    if (teamResult.error) {
-      setError(teamResult.error.message)
+    if (teamError) {
+      setError(teamError.message)
       setMembers([])
       setLoading(false)
       return
     }
 
-    const team = (teamResult.data ?? []) as TeamMember[]
+    const team = (teamData ?? []) as TeamMember[]
+    const actorRole = team.find(member => member.user_id === user.id)?.role ?? ''
     setMembers(team)
-    setCurrentRole(team.find(member => member.user_id === user.id)?.role ?? '')
+    setCurrentRole(actorRole)
 
-    if (!invitationResult.error) {
-      setInvitations((invitationResult.data ?? []) as Invitation[])
-    } else if (invitationResult.error.message.toLowerCase().includes('permission')) {
-      setInvitations([])
+    if (actorRole === 'owner' || actorRole === 'admin') {
+      const { data: invitationData, error: invitationError } = await supabase.rpc('list_business_invitations', {
+        p_business_id: business.id,
+      })
+      if (invitationError) setError(invitationError.message)
+      else setInvitations((invitationData ?? []) as Invitation[])
     } else {
-      setError(invitationResult.error.message)
+      setInvitations([])
     }
 
     setLoading(false)

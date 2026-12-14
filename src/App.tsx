@@ -74,7 +74,14 @@ export default function App() {
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')
-  const [invitationToken, setInvitationToken] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? '')
+  const [invitationToken, setInvitationToken] = useState(() => {
+    const urlToken = new URLSearchParams(window.location.search).get('invite')
+    if (urlToken) {
+      window.sessionStorage.setItem('skm_pending_invitation_token', urlToken)
+      return urlToken
+    }
+    return window.sessionStorage.getItem('skm_pending_invitation_token') ?? ''
+  })
   const [invitationLoading, setInvitationLoading] = useState(false)
   const [invitationError, setInvitationError] = useState('')
 
@@ -136,6 +143,7 @@ export default function App() {
         setInvitationError(error.message)
       } else {
         window.history.replaceState({}, '', window.location.pathname)
+        window.sessionStorage.removeItem('skm_pending_invitation_token')
         setInvitationToken('')
         await loadBusiness(typeof acceptedBusinessId === 'string' ? acceptedBusinessId : undefined)
       }

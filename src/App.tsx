@@ -113,8 +113,8 @@ export default function App() {
   }, [user, loadBusiness, invitationToken])
 
   useEffect(() => {
-    const client = supabase
-    if (!isSupabaseConfigured || !user || !invitationToken || !client) return
+    if (!isSupabaseConfigured || !user || !invitationToken || !supabase) return
+    const client = supabase!
 
     let active = true
 

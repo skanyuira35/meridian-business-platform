@@ -211,7 +211,7 @@ export default function CashManagement({ business }: { business: Business }) {
       transaction_date: today(),
       reference: '',
     })
-    setError('')
+    setError(activeAccounts.length ? '' : 'There are no active accounts available. Activate or create an account first.')
     setDialog('movement')
   }
 
@@ -224,7 +224,7 @@ export default function CashManagement({ business }: { business: Business }) {
       reference: '',
       notes: '',
     })
-    setError('')
+    setError(activeAccounts.length >= 2 ? '' : 'A transfer needs at least two active accounts. Add or activate another account first.')
     setDialog('transfer')
   }
 
@@ -324,12 +324,12 @@ export default function CashManagement({ business }: { business: Business }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-full space-y-6 rounded-2xl bg-slate-100/90 p-3 sm:p-5 dark:bg-slate-950">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">BUSINESS FINANCE / STAGE 2.10</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Bank & Cash Management</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
             Track cash, bank and mobile money accounts, record movements and transfer funds between accounts.
           </p>
         </div>
@@ -343,12 +343,12 @@ export default function CashManagement({ business }: { business: Business }) {
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
               <Plus size={16} /> Add account
             </button>
-            <button type="button" onClick={openMovementDialog} disabled={!activeAccounts.length}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-white dark:text-slate-900">
+            <button type="button" onClick={openMovementDialog}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-400">
               <ArrowDownLeft size={16} /> Record movement
             </button>
-            <button type="button" onClick={openTransferDialog} disabled={activeAccounts.length < 2}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+            <button type="button" onClick={openTransferDialog}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-950 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-100 dark:hover:bg-indigo-900">
               <ArrowLeftRight size={16} /> Transfer
             </button>
           </>}
@@ -360,7 +360,7 @@ export default function CashManagement({ business }: { business: Business }) {
       {notice && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</div>}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+        <article className="rounded-xl border border-slate-300 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between text-sm font-medium text-slate-500 dark:text-slate-400">
             Total available balance <Wallet size={19} />
           </div>
@@ -444,20 +444,20 @@ export default function CashManagement({ business }: { business: Business }) {
       )}
 
       {dialog && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setDialog(null) }}>
-        <div className="my-8 w-full max-w-xl rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+        <div className="my-8 w-full max-w-xl rounded-2xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">{dialog === 'account' ? 'Add account' : dialog === 'movement' ? 'Record money movement' : 'Transfer between accounts'}</h2>
             <button type="button" onClick={() => setDialog(null)} disabled={saving} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={19} /></button>
           </div>
 
           {dialog === 'account' && <form onSubmit={createAccount} className="space-y-4">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account name<input required maxLength={100} value={accountForm.name} onChange={e => setAccountForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Main cash drawer" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account name<input required maxLength={100} value={accountForm.name} onChange={e => setAccountForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Main cash drawer" className="mt-1 w-full rounded-lg border border-slate-400 bg-slate-50 px-3 py-2.5 text-slate-950 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-400" /></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account type<select value={accountForm.account_type} onChange={e => setAccountForm(p => ({ ...p, account_type: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="card">Card / wallet</option></select></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Opening balance ({business.currency_code})<input required inputMode="decimal" value={accountForm.opening_balance} onChange={e => setAccountForm(p => ({ ...p, opening_balance: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /><span className="mt-1 block text-xs font-normal text-slate-500">Enter the money already held in this account when you start using SKM.</span></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Bank / provider name (optional)<input maxLength={120} value={accountForm.institution_name} onChange={e => setAccountForm(p => ({ ...p, institution_name: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account reference (optional — last 4 digits only)<input maxLength={80} value={accountForm.account_reference} onChange={e => setAccountForm(p => ({ ...p, account_reference: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Notes (optional)<textarea maxLength={2000} value={accountForm.notes} onChange={e => setAccountForm(p => ({ ...p, notes: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" rows={2} /></label>
-            <button disabled={saving} className="w-full rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{saving ? 'Saving...' : 'Create account'}</button>
+            <button disabled={saving} className="w-full rounded-lg bg-indigo-700 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-50 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-400">{saving ? 'Saving...' : 'Create account'}</button>
           </form>}
 
           {dialog === 'movement' && <form onSubmit={recordMovement} className="space-y-4">

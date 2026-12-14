@@ -64,8 +64,6 @@ const modules = [
     description: 'Understand sales, stock movement and business performance.',
     icon: <BarChart3 size={25} />,
   },
-  {
-  },
 ]
 
 export default function App() {

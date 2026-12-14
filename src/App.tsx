@@ -113,7 +113,8 @@ export default function App() {
   }, [user, loadBusiness, invitationToken])
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !user || !invitationToken || !supabase) return
+    const client = supabase
+    if (!isSupabaseConfigured || !user || !invitationToken || !client) return
 
     let active = true
 
@@ -121,7 +122,7 @@ export default function App() {
       setInvitationLoading(true)
       setInvitationError('')
 
-      const { error } = await supabase.rpc('accept_business_invitation', {
+      const { error } = await client.rpc('accept_business_invitation', {
         p_token: invitationToken,
       })
 

@@ -1526,3 +1526,29 @@
 .help-guide-footnote{font-size:10px;color:#929cab;line-height:1.6;margin-top:16px}
 @media(max-width:850px){.help-guide-layout{grid-template-columns:1fr}.help-guide-aside{position:static}.help-guide-hero{padding:23px}}
 @media(max-width:650px){.help-guide-hero h1{font-size:24px}.help-guide-list-heading{align-items:flex-start;flex-direction:column;gap:4px}.help-guide-item-trigger{padding:13px}.help-guide-item-content{padding:0 14px 15px}}
+
+
+/* Mobile hamburger navigation drawer only */
+.mobile-menu-button{display:none;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #e5e9ef;border-radius:8px;background:#fff;color:#344257}
+.nav-list{overflow-y:auto;min-height:0;scrollbar-width:thin}
+@media(max-width:650px){
+  .sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);height:100dvh;padding:22px 16px 18px;display:flex;flex-direction:column;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;z-index:31;box-shadow:12px 0 35px #10182730}
+  .sidebar.is-open{transform:translateX(0)}
+  .brand{padding:0 8px 30px}
+  .workspace-label{display:block}
+  .business-switcher{display:flex;margin-bottom:18px}
+  .nav-list{display:grid;overflow-y:auto;gap:4px;margin:0;padding:0}
+  .nav-link{white-space:normal;padding:11px 12px;font-size:12px;gap:11px}
+  .nav-link svg{width:18px}
+  .sidebar-bottom{display:block;margin-top:auto;padding-top:18px}
+  .main-area{margin-left:0;min-height:100vh}
+  .topbar{height:58px;padding:0 14px;justify-content:flex-start;gap:10px}
+  .mobile-menu-button{display:inline-flex;flex:0 0 36px}
+  .mobile-brand{display:block}
+  .topbar-label{display:none}
+  .topbar-right{margin-left:auto;gap:8px}
+  .status-pill{display:none}
+  .signout-button{font-size:10px}
+  .mobile-drawer-backdrop{position:fixed;inset:0;z-index:30;border:0;background:#10182780;cursor:pointer}
+  .page-content{padding:23px 15px 20px}
+}

@@ -5,6 +5,7 @@ import {
   Banknote,
   Boxes,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   Landmark,
   Package,
@@ -31,6 +32,7 @@ const links = [
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/team', label: 'Team', icon: Users },
+  { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 

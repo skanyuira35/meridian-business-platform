@@ -28,6 +28,7 @@ import Reports from './pages/Reports'
 import Expenses from './pages/Expenses'
 import TeamManagement from './pages/TeamManagement'
 import Subscriptions from './pages/Subscriptions'
+import HelpGuide from './pages/HelpGuide'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -259,6 +260,8 @@ export default function App() {
             <Route path="/team" element={business ? <TeamManagement business={business} /> : <Placeholder title="Team Management" description="Invite staff and manage business access." icon={<Users size={25} />} />} />
 
             <Route path="/subscriptions" element={business ? <Subscriptions /> : <Placeholder title="Subscriptions & Add-ons" description="Manage your SKM plan, capacity and optional features." icon={<CreditCard size={25} />} />} />
+
+            <Route path="/help" element={<HelpGuide />} />
 
             <Route
               path="/inventory"

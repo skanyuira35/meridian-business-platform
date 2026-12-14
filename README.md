@@ -98,3 +98,35 @@ Replace the remote URL with your repository URL. Do not commit `.env.local` or s
 ## Important
 
 MERIDIAN is a working project name, not a confirmed trademark or available domain. Verify name, domain and company registration availability before public launch.
+
+## Subscription foundation — Stage 2.14
+
+SKM stores plan capabilities as database entitlements rather than scattering plan checks throughout the interface.
+
+### Plan baseline
+
+| Entitlement | Starter | Pro | Business | Enterprise |
+| --- | ---: | ---: | ---: | --- |
+| Businesses | 1 | 1 | 3 | Custom |
+| Staff seats per business | 1 | 5 | 20 | Custom |
+| Locations per business | 1 | 1 | 5 | Custom |
+| Monthly transactions per business | 100 (soft) | Unlimited | Unlimited | Custom |
+| Active catalogue items per business | 100 | 2,000 | 10,000 | Custom |
+| Customers per business | 100 | Unlimited | Unlimited | Custom |
+| Suppliers per business | 20 | Unlimited | Unlimited | Custom |
+
+### Add-ons
+
+- Extra staff seats — Pro and above
+- Additional locations — Business and above
+- Advanced analytics — Pro and above; included with Business and Enterprise
+- Automation expansion — Pro and above
+- Integration pack — Business and above
+- Additional storage — available from Starter
+- Premium support — Pro and above; included with Business, with Enterprise support configured separately
+
+Plan changes and add-ons are recorded as approval requests. Requests do not change entitlements until approved. Downgrades must preserve existing records; excess usage is handled through restricted/read-only access rather than deleting data.
+
+### Billing status
+
+This stage uses simulated subscriptions only. Plan pricing, billing intervals, grace-period rules, payment provider selection and real payment collection remain deferred. No card details are stored or collected by this foundation.

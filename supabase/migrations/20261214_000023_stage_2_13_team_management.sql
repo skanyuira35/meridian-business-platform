@@ -61,7 +61,7 @@ begin
 
   return v_invitation.business_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.create_business_invitation(p_business_id uuid, p_email text, p_role text)
@@ -101,7 +101,7 @@ begin
   returning id into v_id;
   return query select v_id,v_token,v_expires;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.list_business_invitations(p_business_id uuid)
@@ -122,7 +122,7 @@ begin
     and bi.status in ('pending','accepted','revoked','expired')
   order by bi.created_at desc;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.list_business_team(p_business_id uuid)
@@ -145,7 +145,7 @@ begin
   order by case bm.role when 'owner' then 0 when 'admin' then 1 when 'manager' then 2 when 'accountant' then 3 else 4 end,
     bm.created_at;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.remove_business_member(p_membership_id uuid)
@@ -166,7 +166,7 @@ begin
   if v_actor_role='admin' and v_member.role='admin' then raise exception 'Only the owner can remove another admin.'; end if;
   delete from public.business_memberships where id=p_membership_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.revoke_business_invitation(p_invitation_id uuid)
@@ -186,7 +186,7 @@ begin
   if v_inv.status<>'pending' then raise exception 'Only pending invitations can be revoked.'; end if;
   update public.business_invitations set status='revoked',updated_at=now() where id=p_invitation_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.update_business_member_role(p_membership_id uuid, p_new_role text)
@@ -209,7 +209,7 @@ begin
   if v_actor_role='admin' and p_new_role='admin' then raise exception 'Only the owner can assign the admin role.'; end if;
   update public.business_memberships set role=p_new_role,updated_at=now() where id=p_membership_id;
 end;
-$function$
+$function$;
 
 revoke all on function private.create_business_invitation(uuid,text,text) from public,anon,authenticated;
 revoke all on function private.list_business_team(uuid) from public,anon,authenticated;

@@ -2,6 +2,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   BarChart3,
+  Banknote,
   Boxes,
   ClipboardList,
   LayoutDashboard,
@@ -26,6 +27,7 @@ const links = [
   { to: '/sales', label: 'Sales', icon: ShoppingCart },
   { to: '/customer-accounts', label: 'Customer Accounts', icon: Wallet },
   { to: '/supplier-accounts', label: 'Supplier Accounts', icon: Landmark },
+  { to: '/cash-management', label: 'Bank & Cash', icon: Banknote },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: Settings },

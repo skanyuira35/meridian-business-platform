@@ -78,18 +78,21 @@ export default function App() {
   const [invitationLoading, setInvitationLoading] = useState(false)
   const [invitationError, setInvitationError] = useState('')
 
-  const loadBusiness = useCallback(async () => {
+  const loadBusiness = useCallback(async (preferredBusinessId?: string) => {
     if (!supabase || !user) return
 
     setBusinessLoading(true)
     setBusinessError('')
 
-    const { data, error } = await supabase
+    let businessQuery = supabase
       .from('businesses')
       .select('id, name, business_type, country_code, currency_code, timezone')
       .order('created_at', { ascending: true })
       .limit(1)
-      .maybeSingle()
+
+    if (preferredBusinessId) businessQuery = businessQuery.eq('id', preferredBusinessId)
+
+    const { data, error } = await businessQuery.maybeSingle()
 
     if (error) {
       setBusinessError(error.message)
@@ -122,7 +125,7 @@ export default function App() {
       setInvitationLoading(true)
       setInvitationError('')
 
-      const { error } = await client.rpc('accept_business_invitation', {
+      const { data: acceptedBusinessId, error } = await client.rpc('accept_business_invitation', {
         p_token: invitationToken,
       })
 
@@ -133,7 +136,7 @@ export default function App() {
       } else {
         window.history.replaceState({}, '', window.location.pathname)
         setInvitationToken('')
-        await loadBusiness()
+        await loadBusiness(typeof acceptedBusinessId === 'string' ? acceptedBusinessId : undefined)
       }
 
       if (active) setInvitationLoading(false)

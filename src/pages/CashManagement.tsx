@@ -67,7 +67,7 @@ function money(value: number | string, currency: string): string {
   }).format(Number(value) / 10 ** places)
 }
 
-function minor(value: string, currency: string): string | null {
+function minor(value: string, currency: string, allowZero = false): string | null {
   const places = digits(currency)
   const input = value.trim()
   if (!/^\d+(\.\d+)?$/.test(input)) return null
@@ -75,7 +75,7 @@ function minor(value: string, currency: string): string | null {
   if (fraction.length > places) return null
   const amount = Number(whole) * 10 ** places +
     Number((fraction + '0'.repeat(places)).slice(0, places) || 0)
-  return Number.isSafeInteger(amount) && amount > 0 ? String(amount) : null
+  return Number.isSafeInteger(amount) && (allowZero ? amount >= 0 : amount > 0) ? String(amount) : null
 }
 
 function accountTypeLabel(type: CashAccount['account_type']): string {
@@ -232,9 +232,7 @@ export default function CashManagement({ business }: { business: Business }) {
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return
-    const opening = accountForm.opening_balance.trim() === '0'
-      ? '0'
-      : minor(accountForm.opening_balance, business.currency_code)
+    const opening = minor(accountForm.opening_balance, business.currency_code, true)
     if (opening === null) {
       setError('Enter a valid opening balance using the business currency.')
       return
@@ -358,6 +356,7 @@ export default function CashManagement({ business }: { business: Business }) {
         </div>
       </div>
 
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">This version tracks opening balances, manually recorded money movements and account transfers. Sales receipts, recorded expenses, customer payments and supplier payments are not automatically connected yet. Do not enter those same transactions here; we'll connect those workflows in the next integration step.</div>
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
       {notice && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{notice}</div>}
 
@@ -457,7 +456,7 @@ export default function CashManagement({ business }: { business: Business }) {
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account type<select value={accountForm.account_type} onChange={e => setAccountForm(p => ({ ...p, account_type: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mobile_money">Mobile money</option><option value="card">Card / wallet</option></select></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Opening balance ({business.currency_code})<input required inputMode="decimal" value={accountForm.opening_balance} onChange={e => setAccountForm(p => ({ ...p, opening_balance: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /><span className="mt-1 block text-xs font-normal text-slate-500">Enter the money already held in this account when you start using SKM.</span></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Bank / provider name (optional)<input maxLength={120} value={accountForm.institution_name} onChange={e => setAccountForm(p => ({ ...p, institution_name: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account reference (optional)<input maxLength={80} value={accountForm.account_reference} onChange={e => setAccountForm(p => ({ ...p, account_reference: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Account reference (optional — last 4 digits only)<input maxLength={80} value={accountForm.account_reference} onChange={e => setAccountForm(p => ({ ...p, account_reference: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" /></label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Notes (optional)<textarea maxLength={2000} value={accountForm.notes} onChange={e => setAccountForm(p => ({ ...p, notes: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950" rows={2} /></label>
             <button disabled={saving} className="w-full rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{saving ? 'Saving...' : 'Create account'}</button>
           </form>}

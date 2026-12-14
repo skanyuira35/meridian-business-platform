@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, BookOpen, LockKeyhole, ShieldCheck, UserRound, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { Building2, LockKeyhole, ShieldCheck, UserRound, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 
 interface Business {
@@ -20,7 +20,7 @@ export default function SettingsPage({ business, email }: { business: Business |
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  async function updatePassword(event: React.FormEvent<HTMLFormElement>) {
+  async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     setError('')

@@ -6,6 +6,7 @@ import {
   CreditCard,
   Package,
   RefreshCw,
+  ReceiptText,
   ShoppingCart,
   TrendingUp,
   Wallet,
@@ -21,6 +22,9 @@ interface Sale {
   id: string
   sale_number: string
   sale_date: string
+  subtotal_minor: number
+  discount_minor: number
+  tax_minor: number
   total_minor: number
   amount_paid_minor: number
 }
@@ -29,6 +33,18 @@ interface Purchase {
   id: string
   total_minor: number
   order_date: string
+}
+
+interface SaleLine {
+  catalog_item_id: string
+  item_type_snapshot: 'product' | 'service'
+  quantity: number | string
+}
+
+interface Expense {
+  amount_minor: number | string
+  category: string
+  expense_date: string
 }
 
 interface Stock {
@@ -68,6 +84,8 @@ export default function Reports({ business }: { business: Business }) {
   const [sales, setSales] = useState<Sale[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [stock, setStock] = useState<Stock[]>([])
+  const [saleLines, setSaleLines] = useState<SaleLine[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -86,7 +104,7 @@ export default function Reports({ business }: { business: Business }) {
     const [salesResult, purchaseResult, stockResult] = await Promise.all([
       supabase
         .from('sales')
-        .select('id, sale_number, sale_date, total_minor, amount_paid_minor')
+        .select('id, sale_number, sale_date, subtotal_minor, discount_minor, tax_minor, total_minor, amount_paid_minor')
         .eq('business_id', business.id)
         .eq('status', 'completed')
         .gte('sale_date', startDate + 'T00:00:00')
@@ -103,19 +121,46 @@ export default function Reports({ business }: { business: Business }) {
         .from('inventory_stock')
         .select('catalog_item_id, quantity_on_hand, average_unit_cost_minor, catalog_items(name, is_active)')
         .eq('business_id', business.id),
+
+      supabase
+        .from('business_expenses')
+        .select('amount_minor, category, expense_date')
+        .eq('business_id', business.id)
+        .gte('expense_date', startDate)
+        .order('expense_date', { ascending: false }),
     ])
 
-    if (salesResult.error || purchaseResult.error || stockResult.error) {
+    if (salesResult.error || purchaseResult.error || stockResult.error || expensesResult.error) {
       setError(
         salesResult.error?.message ||
         purchaseResult.error?.message ||
         stockResult.error?.message ||
+        expensesResult.error?.message ||
         'Unable to load reports.',
       )
     } else {
       setSales((salesResult.data ?? []) as Sale[])
       setPurchases((purchaseResult.data ?? []) as Purchase[])
       setStock((stockResult.data ?? []) as Stock[])
+      setExpenses((expensesResult.data ?? []) as Expense[])
+
+      const saleIds = (salesResult.data ?? []).map(sale => sale.id)
+      if (saleIds.length > 0) {
+        const saleLinesResult = await supabase
+          .from('sale_items')
+          .select('catalog_item_id, item_type_snapshot, quantity')
+          .eq('business_id', business.id)
+          .in('sale_id', saleIds)
+
+        if (saleLinesResult.error) {
+          setError(saleLinesResult.error.message)
+          setSaleLines([])
+        } else {
+          setSaleLines((saleLinesResult.data ?? []) as SaleLine[])
+        }
+      } else {
+        setSaleLines([])
+      }
     }
 
     setLoading(false)
@@ -126,7 +171,10 @@ export default function Reports({ business }: { business: Business }) {
   }, [business.id, period])
 
   const completedSales = useMemo(
-    () => sales.reduce((sum, sale) => sum + Number(sale.total_minor), 0),
+    () => sales.reduce(
+      (sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor),
+      0,
+    ),
     [sales],
   )
 
@@ -148,6 +196,38 @@ export default function Reports({ business }: { business: Business }) {
     () => purchases.reduce((sum, order) => sum + Number(order.total_minor), 0),
     [purchases],
   )
+
+  const operatingExpenses = useMemo(
+    () => expenses.reduce((sum, expense) => sum + Number(expense.amount_minor), 0),
+    [expenses],
+  )
+
+  const expenseCategories = useMemo(() => {
+    const totals = new Map<string, number>()
+    expenses.forEach(expense => {
+      totals.set(expense.category, (totals.get(expense.category) ?? 0) + Number(expense.amount_minor))
+    })
+    return Array.from(totals.entries())
+      .map(([category, total]) => ({ category, total }))
+      .sort((a, b) => b.total - a.total)
+  }, [expenses])
+
+  const estimatedCogs = useMemo(() => {
+    const costs = new Map(stock.map(item => [item.catalog_item_id, Number(item.average_unit_cost_minor ?? 0)]))
+    return saleLines.reduce((result, line) => {
+      if (line.item_type_snapshot !== 'product') return result
+      const unitCost = costs.get(line.catalog_item_id)
+      if (unitCost === undefined || unitCost <= 0) {
+        result.uncostedLines += 1
+        return result
+      }
+      result.total += Number(line.quantity) * unitCost
+      return result
+    }, { total: 0, uncostedLines: 0 })
+  }, [saleLines, stock])
+
+  const estimatedGrossProfit = completedSales - estimatedCogs.total
+  const estimatedNetOperatingProfit = estimatedGrossProfit - operatingExpenses
 
   const stockValue = useMemo(
     () => stock.reduce(
@@ -199,7 +279,7 @@ export default function Reports({ business }: { business: Business }) {
     {
       label: 'Sales revenue',
       value: money(completedSales, currency),
-      note: `${sales.length} completed sales`,
+      note: 'Completed sales, excluding sales tax',
       icon: TrendingUp,
     },
     {
@@ -219,6 +299,18 @@ export default function Reports({ business }: { business: Business }) {
       value: money(purchaseTotal, currency),
       note: `${purchases.length} approved orders`,
       icon: ShoppingCart,
+    },
+    {
+      label: 'Operating expenses',
+      value: money(operatingExpenses, currency),
+      note: expenses.length + ' recorded expenses',
+      icon: ReceiptText,
+    },
+    {
+      label: 'Est. net operating profit',
+      value: money(estimatedNetOperatingProfit, currency),
+      note: 'After estimated product costs and expenses',
+      icon: TrendingUp,
     },
   ]
 
@@ -285,7 +377,7 @@ export default function Reports({ business }: { business: Business }) {
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {stats.map(stat => {
               const Icon = stat.icon
               return (
@@ -310,6 +402,66 @@ export default function Reports({ business }: { business: Business }) {
                 </article>
               )
             })}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-4 flex items-center gap-2">
+              <ReceiptText size={20} />
+              <div>
+                <h2 className="font-semibold text-slate-900 dark:text-white">Profitability overview</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Selected reporting period</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Net sales (excluding tax)</p>
+                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(completedSales, currency)}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Estimated cost of goods sold</p>
+                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(estimatedCogs.total, currency)}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Operating expenses</p>
+                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(operatingExpenses, currency)}</p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+                <p className="text-sm text-slate-500 dark:text-slate-400">Estimated gross profit</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{money(estimatedGrossProfit, currency)}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+                <p className="text-sm text-slate-500 dark:text-slate-400">Estimated net operating profit</p>
+                <p className={estimatedNetOperatingProfit >= 0 ? "mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400" : "mt-1 text-2xl font-bold text-red-600 dark:text-red-400"}>{money(estimatedNetOperatingProfit, currency)}</p>
+              </div>
+            </div>
+            {estimatedCogs.uncostedLines > 0 && (
+              <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                Cost data is missing for {estimatedCogs.uncostedLines} sold product line(s). Estimated profit may be higher than actual until those products have recorded inventory costs.
+              </p>
+            )}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              Product costs are estimated using each product's current recorded average inventory cost. Services are excluded from stock cost. Purchase orders are shown separately and are not deducted as operating expenses.
+            </p>
+            {expenseCategories.length > 0 && (
+              <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+                <h3 className="mb-3 text-sm font-semibold text-slate-800 dark:text-slate-200">Expenses by category</h3>
+                <div className="space-y-3">
+                  {expenseCategories.map(item => (
+                    <div key={item.category}>
+                      <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-slate-600 dark:text-slate-300">{item.category}</span>
+                        <strong className="text-slate-900 dark:text-white">{money(item.total, currency)}</strong>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div className="h-full rounded-full bg-slate-500" style={{ width: String(Math.max(2, (item.total / operatingExpenses) * 100)) + '%' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
@@ -459,10 +611,7 @@ export default function Reports({ business }: { business: Business }) {
           </section>
 
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Reports use recorded transactions for the selected period.
-            Stock value is estimated using recorded average unit costs.
-            Gross profit and operating expenses are not included until their
-            supporting records are available.
+            Reports use recorded transactions for the selected period. Profit figures are estimates based on current average inventory costs; missing product costs can affect accuracy. Stock purchase orders remain separate from operating expenses.
           </p>
         </>
       )}

@@ -1,13 +1,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3,
   Boxes,
   CreditCard,
   Landmark,
   ReceiptText,
-  Settings,
+  Menu,
+  X,
   ShoppingCart,
   Users,
 } from 'lucide-react'
@@ -29,6 +30,7 @@ import Expenses from './pages/Expenses'
 import TeamManagement from './pages/TeamManagement'
 import Subscriptions from './pages/Subscriptions'
 import HelpGuide from './pages/HelpGuide'
+import SettingsPage from './pages/Settings'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -63,15 +65,17 @@ const modules = [
     icon: <BarChart3 size={25} />,
   },
   {
-    path: '/settings',
-    title: 'Settings',
-    description: 'Configure your business profile, country, currency and preferences.',
-    icon: <Settings size={25} />,
   },
 ]
 
 export default function App() {
   const { user, loading } = useAuth()
+  const location = useLocation()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  useEffect(() => {
+    setMobileMenuOpen(false)
+  }, [location.pathname])
 
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
   const [businessLoading, setBusinessLoading] = useState(false)
@@ -213,7 +217,7 @@ export default function App() {
     )
   }
 
-  if (isSupabaseConfigured && user && !business) {
+  if (isSupabaseConfigured && user && !business && !['/settings', '/settings/help', '/help'].includes(location.pathname)) {
     return (
       <BusinessOnboarding onBusinessCreated={loadBusiness} />
     )
@@ -221,10 +225,12 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} businessName={business?.name} />
+      {mobileMenuOpen && <button className="mobile-drawer-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <main className="main-area">
         <header className="topbar">
+          <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}>{mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
           <span className="mobile-brand">SKM</span>
           <span className="topbar-label">Business workspace</span>
 
@@ -261,7 +267,9 @@ export default function App() {
 
             <Route path="/subscriptions" element={business ? <Subscriptions /> : <Placeholder title="Subscriptions & Add-ons" description="Manage your SKM plan, capacity and optional features." icon={<CreditCard size={25} />} />} />
 
-            <Route path="/help" element={<HelpGuide />} />
+            <Route path="/settings" element={<SettingsPage business={business} email={user?.email ?? undefined} />} />
+            <Route path="/settings/help" element={<HelpGuide />} />
+            <Route path="/help" element={<Navigate to="/settings/help" replace />} />
 
             <Route
               path="/inventory"

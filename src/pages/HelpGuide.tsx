@@ -245,6 +245,7 @@ export default function HelpGuide() {
   return (
     <section className="help-guide-page">
       <div className="help-guide-hero">
+        <Link className="help-guide-inline-link" to="/settings">← Back to Settings</Link>
         <div className="help-guide-hero-icon"><BookOpen size={23} /></div>
         <p className="eyebrow">SKM KNOWLEDGE CENTRE</p>
         <h1>Help & User Guide</h1>

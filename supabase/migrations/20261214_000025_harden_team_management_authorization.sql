@@ -101,6 +101,6 @@ begin
   if v_actor_role='admin' and v_member.role='admin' then raise exception 'Only the owner can remove another admin.'; end if;
   delete from public.business_memberships where id=p_membership_id;
 end;
-$function$
+$function$;
 
 commit;

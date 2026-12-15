@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import type { User } from '@supabase/supabase-js'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, BadgeCheck, BookOpen, Building2, Camera, CreditCard,
+  ArrowRight, BookOpen, Building2, Camera, CreditCard,
   Eye, EyeOff, LockKeyhole, LogOut, ShieldCheck, UserRound,
 } from 'lucide-react'
 import { supabase } from '../lib/Supabase'

@@ -11,6 +11,7 @@ import {
   X,
   ShoppingCart,
   Users,
+  Store,
 } from 'lucide-react'
 
 import Sidebar from './components/Sidebar'
@@ -236,34 +237,13 @@ export default function App() {
       {mobileMenuOpen && <button className="mobile-drawer-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <main className="main-area">
-        <header className="topbar">
-          <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}>{mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}</button>
-          <span className="mobile-brand">SKM</span>
-          <span className="topbar-label">Business workspace</span>
-
-          <div className="topbar-right">
-            <span className="status-pill">
-              <span />
-              {user ? 'Account connected' : 'Preview workspace'}
-            </span>
-
-            <span
-              className="topbar-avatar"
-              title={user?.email ?? 'Preview user'}
-            >
-              {user?.email?.charAt(0).toUpperCase() ?? 'U'}
-            </span>
-
-            {user && (
-              <button
-                className="signout-button"
-                type="button"
-                onClick={handleSignOut}
-              >
-                Sign out
-              </button>
-            )}
-          </div>
+        <header className="mobile-appbar">
+          <button className="mobile-menu-button" type="button" aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(value => !value)}>
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <span className="mobile-appbar-mark"><Store size={18} /></span>
+          <span className="mobile-appbar-brand">SKM</span>
+          <span className="mobile-appbar-context">{business?.name ?? 'Business workspace'}</span>
         </header>
 
         <div className="page-content">
@@ -274,7 +254,7 @@ export default function App() {
 
             <Route path="/subscriptions" element={business ? <Subscriptions /> : <Placeholder title="Subscriptions & Add-ons" description="Manage your SKM plan, capacity and optional features." icon={<CreditCard size={25} />} />} />
 
-            <Route path="/settings" element={<SettingsPage business={business} email={user?.email ?? undefined} />} />
+            <Route path="/settings" element={<SettingsPage business={business} user={user} onSignOut={handleSignOut} />} />
             <Route path="/settings/help" element={<HelpGuide />} />
             <Route path="/help" element={<Navigate to="/settings/help" replace />} />
 

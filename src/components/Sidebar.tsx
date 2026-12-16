@@ -2,6 +2,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   BarChart3,
+  BookOpen,
   Banknote,
   Boxes,
   ClipboardList,
@@ -34,6 +35,7 @@ const links = [
   { to: '/team', label: 'Team', icon: Users },
   { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/settings/help', label: 'Help & User Guide', icon: BookOpen },
 ]
 
 export default function Sidebar({ mobileOpen, onNavigate, businessName }: { mobileOpen: boolean; onNavigate: () => void; businessName?: string }) {
@@ -75,18 +77,7 @@ export default function Sidebar({ mobileOpen, onNavigate, businessName }: { mobi
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="help-card">
-          <strong>Make better business decisions.</strong>
-          <p>Your numbers, organized in one place.</p>
-        </div>
-
-        <div className="profile-row">
-          <span className="profile-avatar">U</span>
-          <span>
-            <strong>Business owner</strong>
-            <small>Free workspace</small>
-          </span>
-        </div>
+        <p className="sidebar-brand-note">Business, in view.</p>
       </div>
     </aside>
   )

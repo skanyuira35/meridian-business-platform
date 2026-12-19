@@ -1,0 +1,562 @@
+# SKM Product Entitlements & Delivery Roadmap
+
+**Product:** Sena Krest Maven (SKM)  
+**Positioning:** Business, in view. Excel simplified for business.  
+**Document status:** Working product specification and audit backlog  
+**Last reviewed:** 2026-12-19  
+**Scope:** Product capabilities, subscription entitlements, billing, gaps, delivery order and acceptance criteria.
+
+> This document is the planning source of truth for the next product-development stage. It does not itself change production entitlements, prices, database records or application behaviour. Items marked proposed or to verify must not be treated as shipped.
+
+---
+
+## 1. Product direction
+
+SKM is one business-management platform for businesses of different sizes and industries. It should replace scattered spreadsheets and disconnected tools with a coherent operational workspace.
+
+The product must:
+- Be useful on the free Starter plan, not a crippled demo.
+- Make each paid tier visibly and functionally more capable.
+- Scale from a single operator to multi-business organizations.
+- Keep business data isolated by tenant and preserve each business's currency and timezone.
+- Support international customers without confusing subscription billing currency with business transaction currency.
+- Enforce plan limits centrally and consistently across UI, API/RPC and database operations.
+
+## 2. Pricing principles (approved direction; exact USD price book pending)
+
+The owner supplied these intended reference prices in KES:
+
+| Plan | Monthly reference | Annual reference |
+|---|---:|---:|
+| Starter | Free | Free |
+| Pro | KSh 1,300 | KSh 11,000 |
+| Business | KSh 4,500 | KSh 37,000 |
+| Enterprise | KSh 8,500 | KSh 78,000 |
+
+Commercial direction:
+- USD is SKM's canonical/base pricing currency.
+- A customer can select a supported billing currency. The selected currency controls the displayed and payable regional price.
+- Maintain controlled regional price books rather than recalculating customer prices from a live FX rate on every page view.
+- Review regional prices periodically and record effective dates.
+- Keep subscription billing currency independent from each business's operational currency.
+- Preserve the agreed price reference while deriving and approving the actual USD and regional price points. Do not silently substitute rounded estimates.
+- Annual pricing may be discounted, but margin, payment fees, taxes and support costs must be modelled before publication.
+- No production prices or payment collection should be activated until explicitly approved.
+
+## 3. Current foundation — discovered in the application/database review
+
+The review identified these existing product areas. Their presence does not imply every workflow is complete or production-hardened; each module still needs a functional and permission audit.
+
+### 3.1 Operational modules
+- Product/service catalogue, product identifiers and pricing.
+- Customer and supplier records.
+- Inventory and stock movements.
+- Purchasing, purchase plans/orders and receiving workflows.
+- Sales, stock validation, receipts and payment recording.
+- Expenses and profitability foundations.
+- Customer credit, repayments and customer ledger.
+- Supplier accounts, payables and supplier ledger.
+- Cash/bank/mobile-money account foundations, transfers and financial transactions.
+- Dashboard and reports.
+- Team membership and role/permission foundations.
+- Settings, profile, account security and help guide.
+
+### 3.2 Platform foundations
+- Supabase authentication and tenant-oriented business data.
+- Business-specific ISO currency and timezone design.
+- Integer minor-unit monetary storage.
+- Subscription plan and entitlement records.
+- Subscription history and plan-change request foundations.
+- Add-on catalogue and usage-tracking foundations.
+- PWA/mobile workspace foundations.
+
+### 3.3 Important verification caveat
+A database row, page, menu item, migration or entitlement flag is not proof of a complete user-facing feature. For every capability below, verify the end-to-end workflow, RLS, server-side enforcement, failure states, auditability and tests before calling it shipped.
+
+---
+
+## 4. Existing plan limits — baseline found during review
+
+The live plan configuration was observed with the following limits. Re-read the live database before any migration or billing launch; this table is a snapshot, not a command to preserve every value unchanged.
+
+| Limit | Starter | Pro | Business | Enterprise |
+|---|---:|---:|---:|---|
+| Businesses | 1 | 1 | 3 | Custom |
+| Locations | 1 | 1 | 5 | Custom |
+| Staff seats | 1 | 5 | 20 | Custom |
+| Active catalogue items | 100 | 2,000 | 10,000 | Custom |
+| Customers | 100 | Unlimited | Unlimited | Custom |
+| Suppliers | 20 | Unlimited | Unlimited | Custom |
+| Monthly transactions | 100 soft limit | Unlimited | Unlimited | Custom |
+
+The existing configuration also contains feature-level flags/values for dashboards, inventory, reports, profit analysis, permissions, audit, automation, API, exports, multi-location and stock transfers.
+
+**Known concern from review:** feature entitlements were observed using informational enforcement modes in places. A configured entitlement is not an access-control boundary. Audit and implement central enforcement before charging for gated capabilities.
+
+---
+
+## 5. Proposed customer-facing plan differentiation
+
+This is a proposed product packaging baseline. It must be reconciled with the live entitlement schema and actual module readiness before being activated.
+
+### Starter — useful essentials, free
+For a new or small operation that needs reliable records.
+- 1 business, 1 location, 1 staff seat.
+- 100 active catalogue items.
+- Core sales, purchases, expenses and payments.
+- Basic inventory, customer and supplier management.
+- Basic dashboard and essential reports.
+- Basic statements/ledger visibility.
+- Basic CSV/Excel import and export, subject to safe limits.
+- Standard help resources and account security.
+
+Starter must remain genuinely useful. Do not withhold basic data portability or security to force an upgrade.
+
+### Pro — deeper control and insight
+For a growing business that needs more capacity and analysis.
+- Everything in Starter.
+- 2,000 active catalogue items.
+- 5 staff seats.
+- Unlimited customers and suppliers.
+- Advanced dashboard, charts and financial analysis.
+- Sales, margin, expense and cash-flow comparisons.
+- Stronger inventory insights and stock movement analysis.
+- Customer and supplier statements and ageing.
+- Full standard exports and enhanced Excel import.
+- Standard role/permission controls.
+- Basic workflow automation and scheduled reporting, once implemented.
+
+### Business — multi-operation management
+For organizations operating several businesses or locations.
+- Everything in Pro.
+- Up to 3 businesses.
+- Up to 5 locations per business (confirm intended counting model).
+- Up to 20 staff seats per business (confirm intended counting model).
+- 10,000 active catalogue items per business (confirm intended counting model).
+- Location-level inventory and stock transfers.
+- Consolidated reporting across businesses/locations.
+- Advanced staff permissions and approval workflows.
+- Detailed activity/audit history.
+- Advanced automation.
+- Limited API/integration capacity with documented quotas.
+
+### Enterprise — organizational scale and control
+For larger organizations with advanced operational requirements.
+- Everything in Business.
+- Configurable/negotiated business, location, staff and catalogue capacity.
+- Organization-wide dashboards and consolidated reporting.
+- Advanced role design, administrative controls and audit retention.
+- Expanded API/integration quotas and integration support.
+- Custom workflows and approval chains.
+- Data retention, backup and support options appropriate to contract.
+- Priority support and agreed service terms.
+
+**Enterprise price/capacity note:** the supplied reference price is an entry point, not evidence that unlimited capacity or high-touch support is economically viable at that price. Define fair-use limits and quote exceptional requirements separately.
+
+---
+
+## 6. Entitlement catalogue and implementation requirements
+
+### 6.1 Capacity entitlements
+Centralize and enforce:
+- Business count.
+- Locations per business.
+- Staff seats per business or billing account (decision required).
+- Active catalogue items.
+- Customer and supplier counts.
+- Monthly transaction counts and the definition of a transaction.
+- File/storage capacity.
+- API calls and integration connections.
+- Automation runs and scheduled reports.
+- Audit-log retention.
+- Data export/backup frequency and retention.
+
+Every limit needs:
+1. A canonical entitlement key and unit.
+2. A defined counting scope (billing account, business, location, user or period).
+3. Server-side enforcement.
+4. A clear upgrade path and usage display.
+5. Grace-period/over-limit behaviour.
+6. Tests for concurrency and boundary conditions.
+
+### 6.2 Feature entitlements
+Use stable keys rather than page-name checks. Candidate capabilities:
+- dashboard.basic / dashboard.advanced / dashboard.consolidated
+- reports.basic / reports.advanced / reports.scheduled
+- analytics.profit / analytics.cashflow / analytics.forecast
+- inventory.basic / inventory.advanced / inventory.multi_location / inventory.transfers
+- team.roles.basic / team.roles.custom / team.approvals
+- audit.basic / audit.advanced / audit.retention_days
+- exports.basic / exports.advanced / imports.excel
+- automation.basic / automation.advanced / automation.monthly_runs
+- api.access / api.monthly_requests
+- integrations.connections / integrations.advanced
+- support.standard / support.priority
+
+Do not create overlapping entitlements that make the same capability billable twice. Document whether a feature is included in a tier or supplied by an add-on.
+
+### 6.3 Central enforcement
+Implement a single entitlement service/policy layer with:
+- Typed entitlement definitions and safe defaults.
+- Server-side checks for privileged mutations and RPCs.
+- UI capability/limit helpers for navigation and explanations (UI checks are not security).
+- Tenant-scoped usage calculations.
+- Consistent errors with upgrade guidance.
+- Graceful downgrade behaviour: preserve records, prevent new over-limit creation, and never silently delete business data.
+- Tests proving a user cannot bypass limits through direct API/RPC calls.
+
+---
+
+## 7. Product gaps and feature backlog
+
+Priority labels:
+- **P0:** required before paid subscriptions or before the affected plan is honestly marketed.
+- **P1:** important core product capability.
+- **P2:** differentiator/expansion feature.
+- **Research:** requires provider, legal, cost or feasibility investigation.
+
+### 7.1 Multi-business and multi-location operations — P0 for Business tier
+Review found multi-business plan limits, but the user experience and location-specific data model require end-to-end verification and likely further implementation.
+
+Deliver:
+- Billing-account/business relationship and business switcher.
+- Create, edit, archive and switch businesses.
+- Location records with business ownership, timezone/address/contact metadata as appropriate.
+- Location-specific stock balances and stock movements.
+- Transfers with dispatch, receipt, partial receipt, cancellation and audit trail.
+- Location-aware sales, purchases, expenses and cash accounts where relevant.
+- Consolidated and per-location reporting.
+- Permission scopes by business and location.
+- Explicit handling of shared catalogue vs location-specific pricing/stock.
+- Migration path for existing single-location data.
+
+Acceptance:
+- A member can only see businesses/locations they are authorized for.
+- Transfers reconcile source and destination quantities without duplication.
+- Reports can filter by location and consolidate without double counting.
+- Starter/Pro cannot create additional locations through direct RPC/API calls.
+
+### 7.2 Audit and activity history — P0 for Business/Enterprise
+Deliver append-only, tenant-scoped audit events for sensitive actions:
+- Product creation, edits and price changes.
+- Stock adjustments, receiving and transfers.
+- Sales, voids, returns, refunds and payment changes.
+- Expense and supplier/customer ledger changes.
+- Staff invitations, role changes and access revocation.
+- Business/location/settings changes.
+- Subscription, entitlement and add-on changes.
+Include actor, business, location when relevant, action, entity type/id, timestamp, request/correlation ID and safe before/after data. Never store passwords, tokens or unnecessary personal data.
+
+Acceptance:
+- Events cannot be edited/deleted by ordinary business users.
+- Sensitive operations create an event transactionally.
+- Access to audit history is permission- and plan-controlled.
+- Retention is explicit and tested.
+
+### 7.3 Returns, refunds and credit notes — P1
+Deliver:
+- Full and partial sale returns linked to original sale lines.
+- Return reasons and condition of returned goods.
+- Restock, damaged, quarantine and write-off dispositions.
+- Refunds by supported payment method and refund status.
+- Customer credit notes/store credit where applicable.
+- Correct reversal of revenue, tax, discounts and cost of goods.
+- Audit trail and printable return/refund documents.
+
+Acceptance:
+- Cannot return more quantity/value than the original sale permits.
+- Refund and stock effects are idempotent and reconcile with ledgers/reports.
+- Original sale remains traceable.
+
+### 7.4 Notifications and reminders — P1
+Deliver an in-app notification centre with preferences and read state:
+- Low-stock/reorder warnings.
+- Overdue customer balances.
+- Supplier bills due.
+- Pending approvals.
+- Failed imports/exports or integration events.
+- Subscription renewal/payment failures.
+- Security and team-membership events.
+Add email/push channels only with user consent and deliverability controls. Avoid noisy duplicate alerts.
+
+### 7.5 Data portability, backup and recovery — P0/P1
+Deliver:
+- CSV/XLSX exports for catalogue, customers, suppliers, inventory, sales, purchases, expenses and ledgers.
+- Date/business/location filters and clear export timestamps.
+- Excel/CSV import with preview, column mapping, validation, duplicate detection and error report.
+- Import dry-run and idempotency safeguards.
+- Downloadable business data archive.
+- Documented backup and recovery strategy, including database/provider backups and restore testing.
+- Data deletion/export workflows aligned with privacy and legal requirements.
+
+Acceptance:
+- Import never silently overwrites records.
+- Failed rows are reported with actionable reasons.
+- Exports respect tenant permissions and selected filters.
+- Restore procedure is tested, not merely documented.
+
+### 7.6 Quotations, invoicing and documents — P1
+Verify existing receipt/invoice coverage first. Add where missing:
+- Quotations/estimates with expiry and acceptance.
+- Convert accepted quotation into sale/order without duplicate revenue.
+- Professional invoices with numbering, due dates, tax and payment status.
+- Customer statements and downloadable PDFs.
+- Credit/debit notes where legally and operationally appropriate.
+- Configurable business logo, address, contacts and document footer.
+
+### 7.7 Inventory and purchasing intelligence — P1
+- Barcode/QR scanning using device camera and compatible scanners.
+- Product variants (size, colour, unit, pack) where needed.
+- Batch/lot and expiry tracking for relevant industries.
+- Serial-number tracking for relevant products.
+- Stock counts and reconciliation.
+- Purchase suggestions from sales velocity, lead time and reorder levels.
+- Supplier price history and purchase cost comparisons.
+- Stock ageing, dead stock and margin analysis.
+- Multiple units of measure and conversion rules.
+
+### 7.8 Financial and business intelligence — P1
+Build on actual recorded data; never fabricate metrics.
+- Revenue and sales trends by day/week/month.
+- Gross profit and margin with transparent cost basis.
+- Expenses by category and trend.
+- Cash inflows/outflows and cash position.
+- Receivables/payables ageing.
+- Product and category performance.
+- Stock valuation and stock movement.
+- Business/location comparisons.
+- Budget vs actual.
+- Forecasting with assumptions and confidence caveats.
+- Scheduled reports and downloadable management summaries.
+
+Every metric needs a documented formula, treatment of refunds/discounts/tax, date basis, currency handling and reconciliation tests.
+
+### 7.9 Automation and approvals — P1/P2
+- Reorder reminders and draft purchase suggestions.
+- Recurring expense templates.
+- Scheduled reports.
+- Approval workflows for discounts, refunds, stock adjustments and expenses.
+- Threshold-based alerts.
+- Configurable automation quotas and logs.
+- Retry, pause and failure visibility.
+
+### 7.10 Integrations — Research/P2
+Potential integrations:
+- M-Pesa payment collection/reconciliation.
+- Bank statement imports and reconciliation.
+- Accounting software.
+- E-commerce and POS channels.
+- KRA eTIMS and other jurisdictional tax systems.
+- Email/SMS/WhatsApp notifications where lawful and supported.
+- Public API and webhooks.
+
+For each integration, document provider availability, credentials/secrets handling, fees, regional availability, compliance, rate limits, retry/idempotency and support ownership. Do not claim a tax/payment integration is available until certified/authorized as required and tested.
+
+### 7.11 Industry workflows — P2
+Keep the core platform generic, then add optional workflows for:
+- Retail and wholesale.
+- Restaurants/food service.
+- Salons and personal services.
+- Repair/service businesses.
+- Small distribution and multi-branch operations.
+
+Potential domain features: service bookings, service orders, recipes/ingredients, table/order workflows, bundles/kits, commissions and job costing. Validate demand before adding complexity to the core.
+
+### 7.12 Business assistant — P2
+A future assistant can answer questions using permission-filtered SKM data:
+- "Which products made the most gross profit last month?"
+- "Which customers have overdue balances?"
+- "How did expenses change this quarter?"
+- "What should I reorder?"
+Must use authorized tenant data, cite the underlying records/period, explain formulas, avoid inventing figures and require confirmation before performing consequential actions.
+
+---
+
+## 8. Add-on catalogue review
+
+The existing database contains these add-on concepts, but prices/billing intervals were not configured in the reviewed snapshot. Do not assume they are commercially ready.
+
+| Add-on concept | Direction | Packaging rule |
+|---|---|---|
+| Additional storage | Keep | Metered capacity with clear retention and overage policy |
+| Extra staff seats | Keep | Define whether seats apply per business or organization |
+| Additional locations | Keep | Only useful once location architecture is complete |
+| Advanced analytics | Redesign | Do not charge separately for analytics already included in Pro; sell distinct custom/forecasting/scheduled capabilities only |
+| Automation expansion | Keep | Meter monthly runs and define included tier quotas |
+| Integration pack | Keep | Define connectors, connection count and third-party costs |
+| Premium support | Redesign | Define response targets, hours and eligible tiers |
+
+Potential future add-ons:
+- Additional businesses.
+- API usage packs.
+- Additional integration connections.
+- Extended audit retention.
+- Extended backup retention/storage.
+- Messaging credits.
+- Advanced custom dashboards.
+
+Commercial controls:
+- Every add-on must have a clear feature key, eligibility, price book, billing interval, usage unit, cancellation behaviour and refund policy.
+- Prevent duplicate purchase of included features.
+- Show recurring vs one-time charges clearly.
+- Do not sell a capability until it exists and is supportable.
+
+---
+
+## 9. International currency and billing architecture
+
+### 9.1 Keep three concepts separate
+1. **Canonical pricing currency:** USD.
+2. **Customer billing currency:** chosen from supported regional price books.
+3. **Business operating currency:** each business's own ISO currency for its sales, purchases, expenses and accounts.
+
+A customer may pay SKM in USD while recording business transactions in KES. These values must never be mixed.
+
+### 9.2 Price book requirements
+- Currency code, plan, interval, amount in integer minor units.
+- Region/market eligibility.
+- Effective-from/effective-to timestamps.
+- Published/draft status and version.
+- Tax treatment and whether displayed price includes tax.
+- Provider price/price ID mapping.
+- Existing-subscription grandfathering policy.
+- Rounding and FX review policy.
+- Explicit fallback when a currency is unsupported.
+
+Never change an existing subscription's currency or price silently. Show the selected billing currency and renewal amount before checkout.
+
+### 9.3 Subscription lifecycle
+Implement:
+- Checkout and verified payment webhook.
+- Pending, trial (if offered), active, past-due, paused, cancelled and expired states.
+- Idempotent webhook processing.
+- Renewal and invoice/receipt history.
+- Failed payment retries and grace period.
+- Cancellation at period end and immediate cancellation policy.
+- Upgrade proration policy.
+- Downgrade at renewal with data-preserving over-limit mode.
+- Refund and dispute handling.
+- Reconciliation between provider transactions and SKM subscription records.
+
+Payment providers and regional payment methods must be researched before selection. Never trust a client-side "payment successful" callback as proof of payment.
+
+---
+
+## 10. Security, tenancy and reliability requirements
+
+- Preserve strict business_id/tenant isolation and RLS.
+- Verify every RPC and server action checks membership and required role.
+- Keep service-role credentials server-side only.
+- Use least-privilege roles and scoped location permissions.
+- Protect uploads with private storage, ownership checks, file limits and safe content handling.
+- Add audit events for sensitive changes.
+- Use idempotency for payment, import, transfer, refund and webhook operations.
+- Use database transactions for multi-record financial/stock operations.
+- Maintain integer minor-unit money; no floating-point currency arithmetic.
+- Define tax and rounding behaviour explicitly.
+- Add rate limits and abuse controls for public APIs.
+- Test backup restoration and incident recovery.
+- Provide account export and deletion processes consistent with applicable law.
+- Do not expose one business's records in another business's search, exports, reports, notifications or assistant responses.
+
+---
+
+## 11. Suggested delivery sequence
+
+This is a dependency-aware order, not a promise that every item is completed in one release.
+
+### Phase A — Verify and harden the foundation (P0)
+- [ ] Re-audit all current modules and end-to-end flows.
+- [ ] Inventory all plan entitlements and add-ons from live DB.
+- [ ] Define canonical entitlement keys, units and scopes.
+- [ ] Implement central entitlement resolution and server-side enforcement.
+- [ ] Define downgrade/over-limit behaviour without deleting data.
+- [ ] Verify business switcher and billing-account relationships.
+- [ ] Design and migrate location architecture.
+- [ ] Add audit-event foundation.
+- [ ] Add automated RLS/role/entitlement tests.
+
+### Phase B — Complete core business workflows (P1)
+- [ ] Returns, refunds and credit notes.
+- [ ] Quotations and full invoicing (after checking current documents).
+- [ ] Excel/CSV import with preview and validation.
+- [ ] Complete exports and backup/recovery workflow.
+- [ ] Notification centre and reminders.
+- [ ] Stock counts, barcode scanning and replenishment suggestions.
+- [ ] Customer/supplier ageing and statements.
+
+### Phase C — Make plan value visible (P1)
+- [ ] Dashboard and reports redesigned around Starter/Pro/Business/Enterprise capabilities.
+- [ ] Charts with real data and documented formulas.
+- [ ] Advanced financial and stock analytics.
+- [ ] Multi-location and consolidated reporting.
+- [ ] Advanced roles, approvals and audit viewer.
+- [ ] Scheduled reports and automation.
+
+### Phase D — Monetization readiness (P0 before paid launch)
+- [ ] Approve USD base price points derived from the owner's KES reference prices.
+- [ ] Create regional currency price books.
+- [ ] Approve tax, invoicing and refund policies.
+- [ ] Select payment provider(s) after fee/coverage review.
+- [ ] Implement verified webhooks and subscription lifecycle.
+- [ ] Implement billing history, receipts and customer self-service.
+- [ ] Test upgrades, downgrades, failed renewals, cancellations and refunds.
+- [ ] Confirm support and operating costs against plan prices.
+- [ ] Launch paid plans only after end-to-end acceptance.
+
+### Phase E — Expansion (P2/Research)
+- [ ] M-Pesa/bank integrations and reconciliation.
+- [ ] Tax/eTIMS integration research and authorized implementation.
+- [ ] Public API and webhooks.
+- [ ] Industry-specific workflows.
+- [ ] Permission-aware business intelligence assistant.
+
+---
+
+## 12. Release gates and acceptance checklist
+
+A feature is not "done" merely because its page exists. Before release, verify:
+
+- [ ] User can complete the full workflow on desktop and mobile.
+- [ ] Loading, empty, success and error states are handled.
+- [ ] Validation prevents invalid and duplicate financial/stock operations.
+- [ ] Tenant RLS and role permissions are tested with at least two businesses/accounts.
+- [ ] Direct RPC/API attempts cannot bypass authorization or plan limits.
+- [ ] Money calculations use integer minor units and correct currency.
+- [ ] Reports reconcile to underlying transactions.
+- [ ] Audit trail exists for sensitive operations.
+- [ ] Downgrade preserves existing data and explains restrictions.
+- [ ] Accessibility, responsive layout and performance are acceptable.
+- [ ] Automated tests and CI pass.
+- [ ] Database migration is safe, reviewed and reproducible.
+- [ ] Documentation and help content are updated.
+- [ ] Production deployment is verified before claiming release.
+
+## 13. Open product decisions
+
+These must be decided before the related implementation is finalized:
+1. Do staff-seat limits apply per business or across the whole billing account?
+2. Are catalogue limits per business or shared across an organization?
+3. Does a location have its own cash/bank accounts, pricing and tax configuration?
+4. Which industries should receive the first specialized workflows?
+5. Which payment provider(s) will support the initial launch markets?
+6. Which currencies will be supported at launch, and which regional price books are required?
+7. What is the exact Enterprise fair-use capacity and support commitment?
+8. Which data exports/imports belong in Starter vs paid tiers?
+9. What are the audit and backup retention periods by plan?
+10. Which analytics are genuinely advanced enough to differentiate Pro from Starter?
+
+## 14. Guardrails for future implementation
+
+- Do not alter production plan prices or entitlements based only on this document.
+- Do not advertise a capability until its end-to-end implementation is verified.
+- Do not add a second billing charge for a capability already included in a plan.
+- Do not delete or truncate customer data when a subscription is downgraded.
+- Do not weaken tenant isolation for convenience.
+- Do not use fabricated/demo numbers in real customer reports.
+- Prefer additive, reversible migrations and staged rollouts.
+- Update this document when a decision is approved or a feature ships; record status and relevant PR/migration references.
+
+---
+
+**North-star test:** A business that currently relies on spreadsheets should be able to move its records into SKM, run daily operations, understand its financial and stock position, and grow into more advanced controls without needing to rebuild its workflow in another system.

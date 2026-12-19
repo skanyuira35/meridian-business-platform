@@ -86,6 +86,9 @@ export default function App() {
   }, [mobileMenuOpen])
 
   const [business, setBusiness] = useState<CurrentBusiness | null>(null)
+  const [businesses, setBusinesses] = useState<CurrentBusiness[]>([])
+  const [businessLimit, setBusinessLimit] = useState<number | null>(null)
+  const [isAddingBusiness, setIsAddingBusiness] = useState(false)
   const [businessLoading, setBusinessLoading] = useState(false)
   const [businessError, setBusinessError] = useState('')
   const [invitationToken, setInvitationToken] = useState(() => {
@@ -105,23 +108,45 @@ export default function App() {
     setBusinessLoading(true)
     setBusinessError('')
 
-    let businessQuery = supabase
+    const { data, error } = await supabase
       .from('businesses')
       .select('id, name, business_type, country_code, currency_code, timezone')
-
-    if (preferredBusinessId) businessQuery = businessQuery.eq('id', preferredBusinessId)
-
-    const { data, error } = await businessQuery
       .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle()
 
     if (error) {
       setBusinessError(error.message)
       setBusiness(null)
-    } else {
-      setBusiness(data)
+      setBusinesses([])
+      setBusinessLoading(false)
+      return
     }
+
+    const availableBusinesses = (data ?? []) as CurrentBusiness[]
+    setBusinesses(availableBusinesses)
+    const savedBusinessId = window.localStorage.getItem('skm_selected_business_' + user.id)
+    const selectedBusiness = availableBusinesses.find(item => item.id === preferredBusinessId)
+      ?? availableBusinesses.find(item => item.id === savedBusinessId)
+      ?? availableBusinesses[0]
+      ?? null
+    setBusiness(selectedBusiness)
+    if (selectedBusiness) window.localStorage.setItem('skm_selected_business_' + user.id, selectedBusiness.id)
+
+    // Read the active plan's hard business capacity for clear workspace guidance.
+    const { data: accountId } = await supabase.rpc('ensure_billing_account')
+    if (accountId) {
+      const { data: activeSubscription } = await supabase
+        .from('subscriptions').select('plan_id')
+        .eq('billing_account_id', String(accountId))
+        .in('status', ['trialing', 'active', 'past_due', 'suspended'])
+        .order('created_at', { ascending: false }).limit(1).maybeSingle()
+      if (activeSubscription?.plan_id) {
+        const { data: capacity } = await supabase
+          .from('plan_entitlements').select('value_type,numeric_value,enforcement_mode')
+          .eq('plan_id', activeSubscription.plan_id)
+          .eq('entitlement_key', 'businesses.max').maybeSingle()
+        setBusinessLimit(capacity?.value_type === 'number' && capacity.enforcement_mode === 'hard' && capacity.numeric_value !== null ? Number(capacity.numeric_value) : null)
+      } else setBusinessLimit(null)
+    } else setBusinessLimit(null)
 
     setBusinessLoading(false)
   }, [user])
@@ -171,6 +196,13 @@ export default function App() {
       active = false
     }
   }, [user, invitationToken, loadBusiness])
+
+  function handleBusinessSelect(businessId: string) {
+    const selected = businesses.find(item => item.id === businessId)
+    if (!selected || !user) return
+    setBusiness(selected)
+    window.localStorage.setItem('skm_selected_business_' + user.id, selected.id)
+  }
 
   async function handleSignOut() {
     if (!supabase) return
@@ -225,15 +257,15 @@ export default function App() {
     )
   }
 
-  if (isSupabaseConfigured && user && !business && !['/settings', '/settings/help', '/help'].includes(location.pathname)) {
+  if (isSupabaseConfigured && user && (isAddingBusiness || (!business && !['/settings', '/settings/help', '/help'].includes(location.pathname)))) {
     return (
-      <BusinessOnboarding onBusinessCreated={loadBusiness} />
+      <BusinessOnboarding isAdditional={isAddingBusiness} onBusinessCreated={async (createdBusinessId) => { await loadBusiness(createdBusinessId); setIsAddingBusiness(false) }} />
     )
   }
 
   return (
     <div className="app-shell">
-      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} businessName={business?.name} />
+      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} businessName={business?.name} businesses={businesses} currentBusinessId={business?.id} businessLimit={businessLimit} onBusinessSelect={handleBusinessSelect} onAddBusiness={() => { setIsAddingBusiness(true); setMobileMenuOpen(false) }} />
       {mobileMenuOpen && <button className="mobile-drawer-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <main className="main-area">

@@ -560,3 +560,68 @@ These must be decided before the related implementation is finalized:
 ---
 
 **North-star test:** A business that currently relies on spreadsheets should be able to move its records into SKM, run daily operations, understand its financial and stock position, and grow into more advanced controls without needing to rebuild its workflow in another system.
+
+
+---
+
+## 15. Phase A — verified baseline audit (2026-12-19)
+
+This section records a read-only review of the connected Supabase project and the current `main` branch. It supersedes earlier assumptions where the live schema or application differs. No production schema, plan values, prices or user data were changed during this audit.
+
+### 15.1 Verified platform state
+
+- Supabase project was reachable and reported `ACTIVE_HEALTHY` on PostgreSQL 17.
+- The live migration history currently ends with `profile_avatar_storage` (2026-12-15).
+- Every inspected public table has RLS enabled.
+- The public `business_invitations` table has no direct RLS policies and no `anon`/`authenticated` table privileges. This appears intentional: invitation workflows are exposed through controlled RPC wrappers/private functions. Do not add broad direct table policies simply to remove the linter notice.
+- Live plan entitlement enforcement modes currently total: 14 `hard`, 1 `soft`, and 61 `informational`.
+- Two active simulated Starter subscriptions and their billing-account/business links were present in the reviewed database snapshot.
+- No public table with a name matching locations, audit, or activity was found in the live schema inventory.
+
+### 15.2 Verified application gaps
+
+- `src/App.tsx` loads the earliest-created business and limits the query to one result. There is no business switcher in the current app shell.
+- `src/pages/BusinessOnboarding.tsx` calls `create_business` directly. It does not initialize/link the billing account as part of the same client flow.
+- `ensure_billing_account` is currently called from Settings and Subscriptions. Its database function backfills owned businesses into the billing account when called.
+- The current `create_business` SECURITY DEFINER RPC validates authentication and business input, but does not check the owner's active subscription or enforce `businesses.max` before inserting a new business.
+- Business and subscription foundations exist, but the app's one-business loading behaviour means multi-business plan capacity is not yet a complete user-facing capability.
+- Location-specific inventory and audit-event foundations are absent from the live public schema inventory.
+
+### 15.3 Security review interpretation
+
+- Supabase Security Advisor reported the two public SECURITY DEFINER RPCs `create_business` and `transfer_business_ownership`. The live definitions use an empty search path and check `auth.uid()`; ownership transfer also verifies the caller is the current owner and the recipient is already a member. Their authenticated execution is deliberate for controlled RPC use, but their privilege boundaries and regression tests remain part of Phase A.
+- Supabase Security Advisor reported leaked-password protection disabled. Enablement should be reviewed as an Auth configuration hardening task, with the expected sign-in/password UX considered.
+- The RLS-without-policy advisory for `business_invitations` is not, by itself, a reason to add a policy: direct client table access is revoked and the team workflow uses controlled RPCs.
+- No public table without RLS was found in the reviewed inventory.
+
+### 15.4 Phase A implementation order
+
+1. **P0 — Business creation and billing-account integrity:** make business creation, billing-account association and the initial Starter subscription coherent; enforce the active plan's business-count entitlement inside the trusted database operation. Ensure concurrent create attempts cannot exceed the limit.
+2. **P0 — Business selection:** replace the single earliest-business lookup with an authorized business list and explicit active-business selection. Preserve the current single-business experience and ensure every module receives the selected business ID.
+3. **P0 — Central entitlement policy:** define typed keys, units, scope and resolution rules; enforce capacity at trusted mutation boundaries before extending feature gating.
+4. **P0 — Role/RLS verification:** test two unrelated users, multiple businesses, each membership role, direct table access and RPC bypass attempts. Keep invitations RPC-only unless the access design changes.
+5. **P0 — Audit-event foundation:** design append-only tenant-scoped events and transactional recording for sensitive operations.
+6. **P0 — Location architecture:** design business-owned locations, location-scoped stock and transfer invariants before enabling multi-location plan entitlements.
+7. **P0 — Auth hardening:** review and enable leaked-password protection, then test signup, sign-in, password change and recovery.
+8. Add automated regression coverage and run CI before production rollout.
+
+### 15.5 Decisions inferred from the existing entitlement model
+
+- Staff-seat capacity is currently named `team.seats_per_business`, so its natural scope is per business unless the product owner explicitly changes it.
+- Catalogue capacity is named `catalogue.active_items_per_business`, so its natural scope is per business.
+- Business count is an organization/billing-account capacity, not a per-business count.
+- Location capacity is currently named `locations.per_business`, but must not be enforced as an operational feature until the location model exists.
+
+These are implementation interpretations of the current schema, not a change to production plan values.
+
+### 15.6 Current status
+
+- [x] Read-only repository and roadmap review.
+- [x] Read-only live schema, migration and security-advisor review.
+- [x] Confirmed the app currently selects only one business.
+- [x] Confirmed the business creation RPC does not enforce `businesses.max`.
+- [ ] Implement atomic business creation, billing association and plan-cap enforcement.
+- [ ] Implement explicit business switching.
+- [ ] Implement the central entitlement policy and boundary tests.
+- [ ] Implement audit and location foundations.
+- [ ] Complete Auth hardening and CI verification.

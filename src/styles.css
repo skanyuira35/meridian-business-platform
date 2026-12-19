@@ -1666,3 +1666,16 @@
   .settings-current-plan{align-items:flex-start;flex-direction:column}
   .settings-app-version{flex-direction:column;align-items:flex-start}
 }
+
+
+/* Business workspace switcher and creation */
+.business-switcher{align-items:flex-start}
+.business-switcher-select-wrap{display:grid;gap:4px;min-width:0;flex:1}
+.business-switcher-select-wrap>strong{font-size:8px;letter-spacing:1px;color:#91a0b5}
+.business-switcher-select-wrap select{width:100%;min-width:0;padding:2px 18px 2px 0;border:0;outline:0;background:#101827;color:#f5f7fb;font:inherit;font-size:11px;font-weight:700;text-overflow:ellipsis}
+.business-switcher-select-wrap select:disabled{opacity:1;appearance:none}
+.business-switcher-select-wrap small{font-size:9px;color:#91a0b5}
+.business-add-button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:-15px 0 20px;padding:9px 10px;border:1px solid #39485d;border-radius:8px;background:#1b293b;color:#d9f36a;font-size:10px;font-weight:700}
+.business-add-button:hover:not(:disabled){background:#26364a}
+.business-add-button:disabled{border-color:#303b4d;background:#172233;color:#8792a3;cursor:not-allowed}
+@media(max-width:650px){.business-add-button{margin:-9px 0 16px}}

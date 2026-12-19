@@ -1,5 +1,6 @@
 
 import { NavLink } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import {
   BarChart3,
   BookOpen,
@@ -38,7 +39,15 @@ const links = [
   { to: '/settings/help', label: 'Help & User Guide', icon: BookOpen },
 ]
 
-export default function Sidebar({ mobileOpen, onNavigate, businessName }: { mobileOpen: boolean; onNavigate: () => void; businessName?: string }) {
+interface BusinessOption { id: string; name: string }
+interface SidebarProps {
+  mobileOpen: boolean; onNavigate: () => void; businessName?: string
+  businesses: BusinessOption[]; currentBusinessId?: string; businessLimit: number | null
+  onBusinessSelect: (businessId: string) => void; onAddBusiness: () => void
+}
+
+export default function Sidebar({ mobileOpen, onNavigate, businessName, businesses, currentBusinessId, businessLimit, onBusinessSelect, onAddBusiness }: SidebarProps) {
+  const limitReached = businessLimit !== null && businesses.length >= businessLimit
   return (
     <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
@@ -51,13 +60,19 @@ export default function Sidebar({ mobileOpen, onNavigate, businessName }: { mobi
       <div className="workspace-label">WORKSPACE</div>
 
       <div className="business-switcher">
-        <span className="business-avatar">N</span>
-        <span>
-          <strong>{businessName || 'Workspace setup'}</strong>
-          <small>{businessName ? 'Business workspace' : 'No business selected'}</small>
+        <span className="business-avatar"><Store size={16} /></span>
+        <span className="business-switcher-select-wrap">
+          <strong>ACTIVE BUSINESS</strong>
+          <select aria-label="Switch business" value={currentBusinessId ?? ''} onChange={event => onBusinessSelect(event.target.value)} disabled={businesses.length < 2}>
+            {businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            {businesses.length === 0 && <option value="">No business selected</option>}
+          </select>
+          <small>{businesses.length} {businesses.length === 1 ? 'business' : 'businesses'} · {businessLimit === null ? 'Capacity managed by plan' : 'limit ' + businessLimit}</small>
         </span>
-        <span className="switcher-caret">⌄</span>
       </div>
+      <button className="business-add-button" type="button" onClick={onAddBusiness} disabled={limitReached}>
+        <Plus size={15} /><span>{limitReached ? 'Business limit reached' : 'Add another business'}</span>
+      </button>
 
       <nav className="nav-list" aria-label="Main navigation">
         {links.map(({ to, label, icon: Icon }) => (

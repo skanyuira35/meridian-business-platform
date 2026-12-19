@@ -654,3 +654,28 @@ Verification performed:
 - [ ] Add automated concurrent-request and RPC regression tests to the project test workflow.
 
 **Operational note:** This migration enforces business capacity in the trusted database RPC. The next MA1 follow-up is an end-to-end deployed onboarding test and automated regression coverage; business switching remains a separate next milestone.
+
+
+### 15.8 MA1 follow-up — ownership transfer capacity (implemented 2026-12-19)
+
+Migration: `20261219_000002_ma1_transfer_business_subscription_integrity.sql`
+
+The ownership-transfer RPC now:
+- Locks the current and receiving owners in a deterministic order.
+- Initializes or retrieves the receiving owner's billing account and Starter subscription when needed.
+- Requires a configured numeric hard business-capacity entitlement.
+- Rejects transfers that would put the receiving owner above their active-business limit.
+- Moves the business billing-account association to the new owner in the same transaction as the membership and ownership-history changes.
+- Keeps the transfer atomic: a capacity or billing error leaves the existing owner and billing link unchanged.
+
+Rollback-only tests passed:
+- [x] Reject transfer to a Starter recipient who already owns their one allowed active business.
+- [x] Permit transfer when the recipient's temporary test capacity is two.
+- [x] Verify the owner membership and billing-account link move together.
+- [x] Verify the rejection path leaves the previous owner unchanged.
+
+The follow-up migration was applied to Supabase and recorded in migration history. Post-apply checks confirm both MA1 RPCs are updated, the two existing active simulated Starter subscriptions remain unchanged, and no active owned business is missing a billing-account link.
+
+Updated remaining MA1 work:
+- [ ] Verify real onboarding and ownership-transfer flows in the deployed application using a safe test account.
+- [ ] Add automated concurrent-request and RPC regression tests to the project test workflow.

@@ -625,3 +625,32 @@ These are implementation interpretations of the current schema, not a change to 
 - [ ] Implement the central entitlement policy and boundary tests.
 - [ ] Implement audit and location foundations.
 - [ ] Complete Auth hardening and CI verification.
+
+
+### 15.7 MA1 — business creation and subscription integrity (implemented 2026-12-19)
+
+**Status: implemented and applied to the connected Supabase production project.**
+
+Migration: `20261219_000001_ma1_business_creation_subscription_integrity.sql`
+
+Changes:
+- Business creation now initializes or retrieves the authenticated owner's billing account inside the same transaction.
+- A first-time owner receives the simulated Starter subscription and initialization event atomically with the business.
+- The new business, owner membership and billing-account association are committed together.
+- The current subscription's `businesses.max` entitlement is read from `plan_entitlements`; only a numeric, hard-enforced configured limit is accepted. Missing or custom/unconfigured capacity fails closed.
+- Active owned businesses are counted before creation. Archived businesses do not consume the active-business allowance.
+- An owner-scoped transaction advisory lock serializes concurrent create attempts, including first-business bootstrap.
+- The billing-account helper reconciles links for businesses the authenticated user currently owns, including businesses whose ownership was transferred.
+- Past-due or suspended billing accounts are not allowed to create additional businesses.
+- Existing plan prices, plan entitlement values, business records and subscription records were not modified.
+
+Verification performed:
+- [x] Rollback-only first-business test: business, owner membership, billing account, Starter subscription and billing link all created as one unit.
+- [x] Rollback-only Starter capacity test: a second active business is rejected at a limit of one.
+- [x] Rollback-only billing-link reconciliation test.
+- [x] Applied migration recorded in Supabase migration history as `20261219104245`.
+- [x] Post-migration inventory: two active simulated Starter subscriptions remain; zero owned active businesses without billing links; zero billing-link orphans; no temporary test user remains.
+- [ ] Verify the real onboarding flow in the deployed application using a fresh test account.
+- [ ] Add automated concurrent-request and RPC regression tests to the project test workflow.
+
+**Operational note:** This migration enforces business capacity in the trusted database RPC. The next MA1 follow-up is an end-to-end deployed onboarding test and automated regression coverage; business switching remains a separate next milestone.

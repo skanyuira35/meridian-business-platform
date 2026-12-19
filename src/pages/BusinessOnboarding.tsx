@@ -8,7 +8,8 @@ import { Link } from 'react-router-dom'
 import type { BusinessType } from '../types/business'
 
 interface Props {
-  onBusinessCreated: () => Promise<void>
+  onBusinessCreated: (businessId?: string) => Promise<void>
+  isAdditional?: boolean
 }
 
 const businessTypes: {
@@ -49,7 +50,7 @@ function getInitialTimeZone() {
     : kenyaZones[0]?.name || 'Africa/Nairobi'
 }
 
-export default function BusinessOnboarding({ onBusinessCreated }: Props) {
+export default function BusinessOnboarding({ onBusinessCreated, isAdditional = false }: Props) {
   const [name, setName] = useState('')
   const [businessType, setBusinessType] = useState<BusinessType | ''>('')
   const [customBusinessType, setCustomBusinessType] = useState('')
@@ -98,7 +99,7 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
     setLoading(true)
 
     try {
-      const { error } = await supabase.rpc('create_business', {
+      const { data: createdBusinessId, error } = await supabase.rpc('create_business', {
         p_name: name.trim(),
         p_business_type: businessType,
         p_country_code: countryCode,
@@ -109,7 +110,7 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
       })
 
       if (error) throw error
-      await onBusinessCreated()
+      await onBusinessCreated(typeof createdBusinessId === 'string' ? createdBusinessId : undefined)
     } catch (err) {
       setError(
         err instanceof Error
@@ -134,10 +135,10 @@ export default function BusinessOnboarding({ onBusinessCreated }: Props) {
         <p className="onboarding-eyebrow">BUSINESS, IN VIEW.</p>
 
         <div className="onboarding-heading">
-          <span className="onboarding-step">STEP 1 OF 1</span>
-          <h1>Let's set up your business.</h1>
+          <span className="onboarding-step">{isAdditional ? 'NEW WORKSPACE' : 'STEP 1 OF 1'}</span>
+          <h1>{isAdditional ? 'Add another business.' : "Let's set up your business."}</h1>
           <p>
-            Tell us a little about your business. You can update these details later.
+            {isAdditional ? 'Create a separate workspace for another business. Each business keeps its own records and settings.' : 'Tell us a little about your business. You can update these details later.'}
           </p>
         </div>
 

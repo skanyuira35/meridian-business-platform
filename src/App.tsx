@@ -265,7 +265,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} businessName={business?.name} businesses={businesses} currentBusinessId={business?.id} businessLimit={businessLimit} onBusinessSelect={handleBusinessSelect} onAddBusiness={() => { setIsAddingBusiness(true); setMobileMenuOpen(false) }} />
+      <Sidebar mobileOpen={mobileMenuOpen} onNavigate={() => setMobileMenuOpen(false)} businesses={businesses} currentBusinessId={business?.id} businessLimit={businessLimit} onBusinessSelect={handleBusinessSelect} onAddBusiness={() => { setIsAddingBusiness(true); setMobileMenuOpen(false) }} />
       {mobileMenuOpen && <button className="mobile-drawer-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} />}
 
       <main className="main-area">

@@ -41,12 +41,12 @@ const links = [
 
 interface BusinessOption { id: string; name: string }
 interface SidebarProps {
-  mobileOpen: boolean; onNavigate: () => void; businessName?: string
+  mobileOpen: boolean; onNavigate: () => void
   businesses: BusinessOption[]; currentBusinessId?: string; businessLimit: number | null
   onBusinessSelect: (businessId: string) => void; onAddBusiness: () => void
 }
 
-export default function Sidebar({ mobileOpen, onNavigate, businessName, businesses, currentBusinessId, businessLimit, onBusinessSelect, onAddBusiness }: SidebarProps) {
+export default function Sidebar({ mobileOpen, onNavigate, businesses, currentBusinessId, businessLimit, onBusinessSelect, onAddBusiness }: SidebarProps) {
   const limitReached = businessLimit !== null && businesses.length >= businessLimit
   return (
     <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
@@ -73,6 +73,7 @@ export default function Sidebar({ mobileOpen, onNavigate, businessName, business
       <button className="business-add-button" type="button" onClick={onAddBusiness} disabled={limitReached}>
         <Plus size={15} /><span>{limitReached ? 'Business limit reached' : 'Add another business'}</span>
       </button>
+      {limitReached && <p className="business-capacity-note">Your current plan includes {businessLimit} {businessLimit === 1 ? 'business' : 'businesses'}. Review your plan under Subscriptions to increase capacity.</p>}
 
       <nav className="nav-list" aria-label="Main navigation">
         {links.map(({ to, label, icon: Icon }) => (

@@ -200,11 +200,10 @@ export default function Inventory({
     const [productsResult, stockResult, movementsResult, roleResult] =
       await Promise.all([
         supabase
-          .from('catalog_items')
-          .select('id, business_id, name, sku, unit_label, item_type, is_active')
+          .from('location_catalog_items')
+          .select('catalog_items(id, business_id, name, sku, unit_label, item_type, is_active)')
           .eq('business_id', business.id)
-          .eq('item_type', 'product')
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
           .from('location_inventory_stock')

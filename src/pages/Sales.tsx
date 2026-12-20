@@ -180,7 +180,7 @@ function calculateLineTotal(item: SaleFormItem, currency: string): number {
 
 export default function Sales({ business }: { business: Business }) {
   const { user } = useAuth()
-  const { locations, selectedLocation, selectedLocationId } = useBusinessLocation()
+  const { allLocations, selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const [sales, setSales] = useState<Sale[]>([])
   const [catalogue, setCatalogue] = useState<CatalogueItem[]>([])
@@ -706,7 +706,7 @@ export default function Sales({ business }: { business: Business }) {
         <hr />
         <p><strong>Date:</strong> ${formatDate(sale.sale_date)}</p>
         <p><strong>Customer:</strong> ${customer?.name ?? 'Walk-in customer'}</p>
-        <p><strong>Location:</strong> ${locations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}</p>
+        <p><strong>Location:</strong> ${allLocations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}</p>
         <hr />
         <table>
           <thead><tr><th>Item</th><th>Qty</th><th class="right">Total</th></tr></thead>

@@ -764,3 +764,36 @@ Rollback-only database verification:
 - [ ] Promote the tested `develop` branch to production only after preview acceptance.
 
 **Important compatibility note:** The legacy inventory tables remain synchronized with the default location for existing workflows. The location-aware sales and purchase-receiving paths now operate against the location ledger. Production application code has not been promoted from `develop`; the connected database migrations are already applied, so the frontend preview and manual verification are required before production promotion.
+
+
+### 15.11 MA4 — location-specific product and service catalogues (implemented on develop; preview verification pending)
+
+**Status: database migrations applied; frontend changes committed to `develop`; authenticated manual testing pending.**
+
+Migrations:
+- `20261220_000010_ma4_location_catalogues.sql`
+- `20261220_000011_ma4_location_catalogue_purchase_receiving.sql` (migration history entry name; replaces the location-aware receiving RPC)
+- `20261220_000012_ma4_location_catalogue_category_sync.sql` (migration history entry name; synchronizes category membership when an item is registered at a location)
+
+Changes:
+- Added location membership tables for catalogue products/services and categories.
+- Existing catalogue entries were backfilled into each business's default location; no existing catalogue, sales, purchase or inventory records were deleted or rewritten.
+- Products & Services now loads only the entries assigned to the active location. New products/services and categories are assigned to the active location.
+- Sales, purchase planning, purchase-order product selection and Inventory now read the active location's catalogue.
+- Stock transfers automatically register the transferred product in the destination location catalogue while preserving the existing source-stock validation and paired movement ledger.
+- Purchase receiving automatically registers received products in the receiving location catalogue.
+- Category membership is synchronized automatically when a product is registered at a location.
+- Existing business-scoped catalogue item identities and historical foreign keys are preserved. The same transferred product retains its catalogue identity across locations; separately created products can exist only at the locations where they are registered.
+
+Verification:
+- [x] Applied location catalogue schema and RLS migration.
+- [x] Backfilled existing products/services and categories to default locations.
+- [x] Applied transfer RPC update with destination catalogue registration.
+- [x] Applied purchase receiving update with receiving-location catalogue registration.
+- [x] Applied category membership synchronization trigger.
+- [ ] Verify preview build and authenticated UI location switching.
+- [ ] Test creating different products/services/categories in two locations.
+- [ ] Test a transfer to a destination where the product was not previously registered, then confirm it appears there with the transferred stock.
+- [ ] Test purchase receiving into a location that does not yet list the product.
+- [ ] Verify sales and purchase product selectors show only the active location catalogue.
+- [ ] Promote to production only after preview acceptance.

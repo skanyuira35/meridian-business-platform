@@ -128,7 +128,7 @@ export default function Catalogue({
   business: Business
 }) {
   const { user } = useAuth()
-  const { selectedLocation, selectedLocationId } = useBusinessLocation()
+  const { selectedLocationId } = useBusinessLocation()
 
   const loadRequestRef = useRef(0)
   const [items, setItems] = useState<CatalogueItem[]>([])

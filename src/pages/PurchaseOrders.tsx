@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 import PurchaseReceivingDialog from '../components/PurchaseReceivingDialog'
 interface Business {
   id: string
@@ -59,6 +60,8 @@ interface PurchaseOrder {
   notes: string | null
   created_at: string
 }
+
+interface Receipt { id: string; purchase_order_id: string; location_id: string; receipt_number: string; received_at: string }
 
 interface OrderItem {
   id: string
@@ -184,6 +187,7 @@ export default function PurchaseOrders({
   const [approvedPlans, setApprovedPlans] = useState<ApprovedPlan[]>([])
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [orderItems, setOrderItems] = useState<OrderItem[]>([])
+  const [receipts, setReceipts] = useState<Receipt[]>([])
   const [role, setRole] = useState('')
 
   const [loading, setLoading] = useState(true)
@@ -228,6 +232,7 @@ export default function PurchaseOrders({
       plansResult,
       ordersResult,
       itemsResult,
+      receiptsResult,
       roleResult,
     ] = await Promise.all([
       supabase
@@ -265,6 +270,12 @@ export default function PurchaseOrders({
         .eq('business_id', business.id),
 
       supabase
+        .from('purchase_receipts')
+        .select('id,purchase_order_id,location_id,receipt_number,received_at')
+        .eq('business_id', business.id)
+        .order('received_at', { ascending: false }),
+
+      supabase
         .from('business_memberships')
         .select('role')
         .eq('business_id', business.id)
@@ -277,7 +288,8 @@ export default function PurchaseOrders({
       suppliersResult.error ??
       plansResult.error ??
       ordersResult.error ??
-      itemsResult.error
+      itemsResult.error ??
+      receiptsResult.error
 
     if (firstError) {
       setError(firstError.message)
@@ -290,6 +302,7 @@ export default function PurchaseOrders({
     setApprovedPlans((plansResult.data ?? []) as ApprovedPlan[])
     setOrders((ordersResult.data ?? []) as PurchaseOrder[])
     setOrderItems((itemsResult.data ?? []) as OrderItem[])
+    setReceipts((receiptsResult.data ?? []) as Receipt[])
     setRole(roleResult.data?.role ?? '')
 
     setLoading(false)
@@ -681,6 +694,7 @@ export default function PurchaseOrders({
                 <th>Order date</th>
                 <th>Expected delivery</th>
                 <th>Total</th>
+                <th>Received at</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -689,7 +703,7 @@ export default function PurchaseOrders({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="catalogue-empty">
                       Loading purchase orders…
                     </div>
@@ -724,6 +738,10 @@ export default function PurchaseOrders({
                   const items = orderItems.filter(
                     (item) => item.purchase_order_id === order.id,
                   )
+                  const receiptLocations = Array.from(new Set(
+                    receipts.filter(receipt => receipt.purchase_order_id === order.id)
+                      .map(receipt => locations.find(location => location.id === receipt.location_id)?.name ?? 'Inactive location')
+                  ))
 
                   return (
                     <tr key={order.id}>
@@ -758,6 +776,8 @@ export default function PurchaseOrders({
                           )}
                         </strong>
                       </td>
+
+                      <td>{receiptLocations.length ? receiptLocations.join(', ') : 'Not received'}</td>
 
                       <td>
                         <span

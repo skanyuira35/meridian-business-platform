@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 
 interface Business {
   id: string
@@ -80,6 +81,7 @@ function dateLabel(value: string) {
 }
 
 export default function Reports({ business }: { business: Business }) {
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
   const [period, setPeriod] = useState<Period>('30')
   const [sales, setSales] = useState<Sale[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
@@ -92,7 +94,7 @@ export default function Reports({ business }: { business: Business }) {
   const currency = business.currency_code
 
   async function loadReports() {
-    if (!supabase) return
+    if (!supabase || !selectedLocationId) return
 
     setLoading(true)
     setError('')
@@ -106,6 +108,7 @@ export default function Reports({ business }: { business: Business }) {
         .from('sales')
         .select('id, sale_number, sale_date, subtotal_minor, discount_minor, tax_minor, total_minor, amount_paid_minor')
         .eq('business_id', business.id)
+        .eq('location_id', selectedLocationId)
         .eq('status', 'completed')
         .gte('sale_date', startDate + 'T00:00:00')
         .order('sale_date', { ascending: false }),
@@ -118,9 +121,10 @@ export default function Reports({ business }: { business: Business }) {
         .gte('order_date', startDate),
 
       supabase
-        .from('inventory_stock')
+        .from('location_inventory_stock')
         .select('catalog_item_id, quantity_on_hand, average_unit_cost_minor, catalog_items(name, is_active)')
-        .eq('business_id', business.id),
+        .eq('business_id', business.id)
+        .eq('location_id', selectedLocationId),
 
       supabase
         .from('business_expenses')
@@ -168,7 +172,7 @@ export default function Reports({ business }: { business: Business }) {
 
   useEffect(() => {
     void loadReports()
-  }, [business.id, period])
+  }, [business.id, period, selectedLocationId])
 
   const completedSales = useMemo(
     () => sales.reduce(
@@ -324,6 +328,7 @@ export default function Reports({ business }: { business: Business }) {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             Reports & Analytics
           </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Sales and stock valuation for {selectedLocation?.name ?? 'the active location'}. Purchase orders and expenses remain business-wide.</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Understand your business performance using recorded figures.
           </p>

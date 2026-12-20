@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import {
   BarChart3,
+  ArrowLeftRight,
   BookOpen,
   Banknote,
   Boxes,
@@ -35,6 +36,7 @@ const links = [
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/locations', label: 'Locations', icon: MapPin },
+  { to: '/stock-transfers', label: 'Stock Transfers', icon: ArrowLeftRight },
   { to: '/team', label: 'Team', icon: Users },
   { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },

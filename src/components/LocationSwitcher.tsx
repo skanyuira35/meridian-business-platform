@@ -3,7 +3,7 @@ import { useBusinessLocation } from '../contexts/LocationContext'
 
 export default function LocationSwitcher({ businessName }: { businessName: string }) {
   const { locations, selectedLocationId, setSelectedLocationId, loadingLocations } = useBusinessLocation()
-  if (locations.length <= 1 && !loadingLocations) return null
+  if (locations.length === 0 && !loadingLocations) return null
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">

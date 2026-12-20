@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useBusinessLocation } from '../contexts/LocationContext'
 import { supabase } from '../lib/Supabase'
 
 interface Business {
@@ -127,6 +128,7 @@ export default function Catalogue({
   business: Business
 }) {
   const { user } = useAuth()
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const loadRequestRef = useRef(0)
   const [items, setItems] = useState<CatalogueItem[]>([])
@@ -165,7 +167,7 @@ export default function Catalogue({
 
   async function loadData() {
     const requestId = ++loadRequestRef.current
-    if (!supabase || !user) {
+    if (!supabase || !user || !selectedLocationId) {
       setError('Your Supabase connection is unavailable.')
       setLoading(false)
       return
@@ -177,16 +179,16 @@ export default function Catalogue({
     const [itemsResult, categoriesResult, roleResult] =
       await Promise.all([
         supabase
-          .from('catalog_items')
-          .select('*')
+          .from('location_catalog_items')
+          .select('catalog_items(*)')
           .eq('business_id', business.id)
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
-          .from('catalog_categories')
-          .select('*')
+          .from('location_catalog_categories')
+          .select('catalog_categories(*)')
           .eq('business_id', business.id)
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
           .from('business_memberships')
@@ -208,8 +210,8 @@ export default function Catalogue({
       return
     }
 
-    setItems((itemsResult.data ?? []) as CatalogueItem[])
-    setCategories((categoriesResult.data ?? []) as Category[])
+    setItems((itemsResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as CatalogueItem] : []))
+    setCategories((categoriesResult.data ?? []).flatMap((row: any) => row.catalog_categories ? [row.catalog_categories as Category] : []))
     setRole(roleResult.data?.role ?? '')
 
     setLoading(false)
@@ -219,7 +221,7 @@ export default function Catalogue({
     void loadData()
     // Reload when the active business or signed-in user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visibleItems = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -353,6 +355,17 @@ export default function Catalogue({
       return
     }
 
+    if (!editingItem && result.data?.id) {
+      const { error: locationLinkError } = await supabase
+        .from('location_catalog_items')
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_item_id: result.data.id })
+      if (locationLinkError) {
+        setError('Item saved, but location assignment failed: ' + locationLinkError.message)
+        setSaving(false)
+        return
+      }
+    }
+
     setItemDialog(false)
     setNotice(
       editingItem
@@ -467,6 +480,17 @@ export default function Catalogue({
       return
     }
 
+    if (!editingCategory && result.data?.id) {
+      const { error: locationLinkError } = await supabase
+        .from('location_catalog_categories')
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_category_id: result.data.id, item_type: categoryForm.item_type })
+      if (locationLinkError) {
+        setError('Category saved, but location assignment failed: ' + locationLinkError.message)
+        setSaving(false)
+        return
+      }
+    }
+
     setCategoryDialog(false)
 
     setNotice(
@@ -533,7 +557,7 @@ export default function Catalogue({
           <h1>Products &amp; Services</h1>
 
           <p className="page-subtitle">
-            Organise what your business sells, its categories and prices. Catalogue items are shared across your business locations.
+            Manage the products, services, categories and prices available at this location.
           </p>
         </div>
 

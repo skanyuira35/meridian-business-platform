@@ -180,7 +180,7 @@ function calculateLineTotal(item: SaleFormItem, currency: string): number {
 
 export default function Sales({ business }: { business: Business }) {
   const { user } = useAuth()
-  const { selectedLocation, selectedLocationId } = useBusinessLocation()
+  const { locations, selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const [sales, setSales] = useState<Sale[]>([])
   const [catalogue, setCatalogue] = useState<CatalogueItem[]>([])
@@ -706,6 +706,7 @@ export default function Sales({ business }: { business: Business }) {
         <hr />
         <p><strong>Date:</strong> ${formatDate(sale.sale_date)}</p>
         <p><strong>Customer:</strong> ${customer?.name ?? 'Walk-in customer'}</p>
+        <p><strong>Location:</strong> ${locations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}</p>
         <hr />
         <table>
           <thead><tr><th>Item</th><th>Qty</th><th class="right">Total</th></tr></thead>
@@ -892,6 +893,7 @@ export default function Sales({ business }: { business: Business }) {
                 <tr>
                   <th className="px-4 py-3">Sale</th>
                   <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Total</th>
                   <th className="px-4 py-3">Paid</th>
                   <th className="px-4 py-3">Balance</th>
@@ -921,6 +923,10 @@ export default function Sales({ business }: { business: Business }) {
 
                       <td className="px-4 py-3 whitespace-nowrap">
                         {formatDate(sale.sale_date)}
+                      </td>
+
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {locations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}
                       </td>
 
                       <td className="px-4 py-3 font-medium whitespace-nowrap">

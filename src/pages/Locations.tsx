@@ -72,6 +72,18 @@ export default function Locations({ business }: { business: Business }) {
     resetForm(); setSaving(false); await loadData(); await refreshLocations()
   }
 
+  async function reactivateLocation(location: Location) {
+    if (!supabase) return
+    setSaving(true); setError(''); setNotice('')
+    const { error: updateError } = await supabase.rpc('update_business_location', {
+      p_business_id: business.id, p_location_id: location.id, p_name: location.name,
+      p_code: location.code, p_address: location.address, p_is_active: true,
+    })
+    if (updateError) setError(updateError.message)
+    else setNotice('Location reactivated successfully.')
+    setSaving(false); await loadData(); await refreshLocations()
+  }
+
   async function deactivateLocation(location: Location) {
     if (!supabase || location.is_default) return
     if (!window.confirm('Deactivate ' + location.name + '? It must have zero stock and no draft sales.')) return
@@ -116,7 +128,7 @@ export default function Locations({ business }: { business: Business }) {
             {locations.map(location => <tr key={location.id}>
               <td><div className="flex items-center gap-2"><Store size={17}/><strong>{location.name}</strong>{location.is_default && <span className="business-capacity-note">Default</span>}</div></td>
               <td>{location.code || '—'}</td><td>{location.address || '—'}</td><td>{location.is_active ? 'Active' : 'Inactive'}</td>
-              <td><div className="flex items-center gap-2">{location.is_active && canManage && <button type="button" className="secondary-button" onClick={() => editLocation(location)}><Pencil size={14}/> Edit</button>}{location.is_active && canManage && !location.is_default && <button type="button" className="secondary-button" onClick={() => void deactivateLocation(location)} disabled={saving}><Archive size={14}/> Deactivate</button>}</div></td>
+              <td><div className="flex items-center gap-2">{location.is_active && canManage && <button type="button" className="secondary-button" onClick={() => editLocation(location)}><Pencil size={14}/> Edit</button>}{location.is_active && canManage && !location.is_default && <button type="button" className="secondary-button" onClick={() => void deactivateLocation(location)} disabled={saving}><Archive size={14}/> Deactivate</button>}{!location.is_active && canManage && <button type="button" className="secondary-button" onClick={() => void reactivateLocation(location)} disabled={saving}><RefreshCw size={14}/> Reactivate</button>}</div></td>
             </tr>)}
           </tbody></table></div>}
       </section>

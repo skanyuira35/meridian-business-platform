@@ -715,7 +715,7 @@ Post-apply verification:
 
 ### 15.10 MA3 — location-aware operations and frontend integration (implemented on develop; production rollout pending)
 
-**Status: database migrations applied to the connected Supabase project; frontend changes committed to `develop`; preview build verification and authenticated manual testing remain in progress.**
+**Status: database migrations applied to the connected Supabase project; frontend changes committed to `develop`; Vercel preview build passed. Authenticated manual testing remains pending.**
 
 Database migrations:
 - `20261220_000002_ma3_location_aware_operations.sql`
@@ -755,7 +755,8 @@ Rollback-only database verification:
 - [x] All temporary records were rolled back; no test locations, orders, receipts, sales or stock movements were retained.
 - [x] Security Advisor no longer flags the new location creation, transfer or sale-location update APIs as public SECURITY DEFINER functions.
 - [x] The remaining RLS-without-policy finding is the existing RPC-only `business_invitations` design; no broad table policy was added.
-- [ ] Complete Vercel preview build and inspect the deployed UI.
+- [x] Vercel preview build passed on commit `a4cc81d08d4139797c85b742f327e3dda77c86f0` (`sena-krest-maven-git-develop-meridian-e81c.vercel.app`).
+- [ ] Inspect the deployed UI and complete authenticated manual testing.
 - [ ] Manually test location creation on a plan with capacity for multiple locations, stock adjustment, transfers, sale completion and purchase receiving.
 - [ ] Verify default-location legacy stock mirror against real authenticated workflows.
 - [ ] Add automated browser and database regression tests for multi-location operations.

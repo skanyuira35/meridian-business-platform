@@ -181,6 +181,7 @@ export default function PurchaseOrders({
   business: Business
 }) {
   const { user } = useAuth()
+  const { locations } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -711,7 +712,7 @@ export default function PurchaseOrders({
                 </tr>
               ) : visibleOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="catalogue-empty">
                       <span className="catalogue-empty-icon">
                         <ClipboardList size={25} />

@@ -234,11 +234,10 @@ export default function Sales({ business }: { business: Business }) {
           .order('created_at', { ascending: false }),
 
         supabase
-          .from('catalog_items')
-          .select('*')
+          .from('location_catalog_items')
+          .select('catalog_items(*)')
           .eq('business_id', business.id)
-          .eq('is_active', true)
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
           .from('business_contacts')
@@ -276,7 +275,7 @@ export default function Sales({ business }: { business: Business }) {
     }
 
     setSales((salesResult.data ?? []) as Sale[])
-    setCatalogue((catalogueResult.data ?? []) as CatalogueItem[])
+    setCatalogue((catalogueResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as CatalogueItem] : []))
     setCustomers((customersResult.data ?? []) as Contact[])
     setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
     setRole(roleResult.data?.role ?? '')
@@ -287,7 +286,7 @@ export default function Sales({ business }: { business: Business }) {
   useEffect(() => {
     void loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visibleSales = useMemo(() => {
     const search = query.trim().toLowerCase()

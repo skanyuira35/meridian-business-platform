@@ -33,6 +33,8 @@ import Subscriptions from './pages/Subscriptions'
 import HelpGuide from './pages/HelpGuide'
 import SettingsPage from './pages/Settings'
 import Locations from './pages/Locations'
+import { LocationProvider } from './contexts/LocationContext'
+import LocationSwitcher from './components/LocationSwitcher'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -280,6 +282,8 @@ export default function App() {
         </header>
 
         <div className="page-content">
+          <LocationProvider businessId={business?.id ?? null} userId={user?.id}>
+          {business && <LocationSwitcher businessName={business.name} />}
           <Routes>
             <Route path="/" element={<Dashboard business={business} />} />
 
@@ -466,6 +470,7 @@ export default function App() {
   )
 ))}
           </Routes>
+          </LocationProvider>
         </div>
 
         <footer className="app-footer">

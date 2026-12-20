@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 
 interface Business {
   id: string
@@ -48,6 +49,8 @@ interface Movement {
     | 'issued'
     | 'adjustment_in'
     | 'adjustment_out'
+    | 'transfer_in'
+    | 'transfer_out'
   quantity: string | number
   quantity_before: string | number
   quantity_after: string | number
@@ -138,6 +141,8 @@ function movementLabel(type: Movement['movement_type']): string {
     issued: 'Stock issued',
     adjustment_in: 'Positive adjustment',
     adjustment_out: 'Negative adjustment',
+    transfer_in: 'Transfer received',
+    transfer_out: 'Transfer sent',
   }
 
   return labels[type]
@@ -149,6 +154,7 @@ export default function Inventory({
   business: Business
 }) {
   const { user } = useAuth()
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [stocks, setStocks] = useState<Stock[]>([])
@@ -176,6 +182,7 @@ export default function Inventory({
       return
     }
 
+    if (!selectedLocationId) { setLoading(true); return }
     setLoading(true)
     setError('')
 
@@ -189,14 +196,16 @@ export default function Inventory({
           .order('name'),
 
         supabase
-          .from('inventory_stock')
-          .select('*')
-          .eq('business_id', business.id),
-
-        supabase
-          .from('inventory_movements')
+          .from('location_inventory_stock')
           .select('*')
           .eq('business_id', business.id)
+          .eq('location_id', selectedLocationId),
+
+        supabase
+          .from('location_inventory_movements')
+          .select('*')
+          .eq('business_id', business.id)
+          .eq('location_id', selectedLocationId)
           .order('created_at', { ascending: false })
           .limit(50),
 
@@ -234,7 +243,7 @@ export default function Inventory({
     void loadData()
     // Reload when the active business or signed-in user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const stockByProduct = useMemo(
     () => new Map(stocks.map((stock) => [
@@ -386,9 +395,10 @@ export default function Inventory({
     setError('')
 
     const { error: rpcError } = await supabase.rpc(
-      'record_inventory_movement',
+      'record_location_inventory_movement',
       {
         p_business_id: business.id,
+        p_location_id: selectedLocationId,
         p_catalog_item_id: selectedProduct.id,
         p_movement_type: stockForm.movement_type,
         p_quantity: quantity,
@@ -431,9 +441,10 @@ export default function Inventory({
     setError('')
 
     const { error: rpcError } = await supabase.rpc(
-      'set_inventory_reorder_level',
+      'set_location_inventory_reorder_level',
       {
         p_business_id: business.id,
+        p_location_id: selectedLocationId,
         p_catalog_item_id: selectedProduct.id,
         p_reorder_level: value || null,
       },
@@ -463,8 +474,9 @@ export default function Inventory({
         <div>
           <p className="eyebrow">BUSINESS OPERATIONS / STAGE 2.3</p>
           <h1>Inventory Management</h1>
+          {selectedLocation && <p className="page-subtitle">Viewing stock at {selectedLocation.name}.</p>}
           <p className="page-subtitle">
-            Track product quantities, stock movements and low-stock levels.
+            Track product quantities, stock movements and low-stock levels at each business location.
           </p>
         </div>
 

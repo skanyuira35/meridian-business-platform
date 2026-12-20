@@ -679,3 +679,35 @@ The follow-up migration was applied to Supabase and recorded in migration histor
 Updated remaining MA1 work:
 - [ ] Verify real onboarding and ownership-transfer flows in the deployed application using a safe test account.
 - [ ] Add automated concurrent-request and RPC regression tests to the project test workflow.
+
+### 15.9 MA2 — location and per-location inventory database foundation (implemented 2026-12-20)
+
+**Status: migration applied to the connected Supabase production project. Database foundation is in place; the location-management and inventory UI integration remains pending.**
+
+Migration: `20261220_000001_ma2_location_inventory_foundation.sql`
+
+Changes:
+- Added `business_locations` with business-scoped identity, unique names/codes, active state, and one default location per business.
+- Backfilled one `Main location` default for every existing business; new business creation automatically receives the same default location in the business-creation transaction.
+- Added `create_business_location`, a SECURITY DEFINER RPC that checks role, active subscription, and the current plan's numeric hard `locations.per_business` entitlement under a business-scoped transaction lock.
+- Added `location_inventory_stock` and `location_inventory_movements` as the per-location inventory ledger.
+- Seeded current stock balances and historical movement records into each business's default location.
+- Added a controlled stock-transfer RPC with paired transfer-out/transfer-in ledger records, quantity validation, stable per-item transaction locking, and no-negative-stock enforcement.
+- Added location attribution to sales and purchase receipts. Existing records were assigned to their business's default location; new records are assigned and validated by database triggers.
+- Added synchronization triggers so the existing business-wide inventory workflows remain visible in the default location ledger during the frontend transition. Transfers affecting the default location are mirrored back to the legacy inventory table.
+- Added member-only read RLS policies and revoked direct client writes to location and inventory-ledger tables; mutations are routed through trusted database functions.
+- No plan prices, plan entitlement values, or subscription records were changed.
+
+Post-apply verification:
+- [x] Migration recorded in Supabase migration history.
+- [x] All 3 existing businesses have exactly one active default location.
+- [x] All 3 existing businesses were backfilled; no business is missing a default location.
+- [x] Existing stock balances match their default-location ledger balances.
+- [x] Existing inventory movement history was backfilled with no missing mirror rows.
+- [x] Existing sales and purchase receipts all have a valid location attribution.
+- [ ] Add and test the location management UI.
+- [ ] Switch inventory screens and sales/purchase receiving workflows to select and operate on locations.
+- [ ] Run authenticated end-to-end tests for location capacity and inter-location transfers on a multi-location test business.
+- [ ] Add location-filtered and consolidated reporting.
+
+**Compatibility note:** Until the frontend is switched to location-aware reads and writes, the original inventory screens continue to use the legacy business-wide tables. Those writes are mirrored to the default location. The new transfer RPC operates on the location ledger and keeps the default-location legacy balance synchronized. Non-default location operations will be exposed through the location-aware frontend in the next delivery step.

@@ -13,6 +13,7 @@ export interface BusinessLocation {
 
 interface LocationContextValue {
   locations: BusinessLocation[]
+  allLocations: BusinessLocation[]
   selectedLocation: BusinessLocation | null
   selectedLocationId: string
   setSelectedLocationId: (id: string) => void
@@ -23,22 +24,23 @@ interface LocationContextValue {
 const LocationContext = createContext<LocationContextValue | null>(null)
 
 export function LocationProvider({ businessId, userId, children }: { businessId: string | null; userId?: string; children: ReactNode }) {
-  const [locations, setLocations] = useState<BusinessLocation[]>([])
+  const [allLocations, setAllLocations] = useState<BusinessLocation[]>([])
   const [selectedLocationId, setSelectedLocationIdState] = useState('')
   const [loadingLocations, setLoadingLocations] = useState(false)
 
   const storageKey = businessId && userId ? 'skm_selected_location_' + userId + '_' + businessId : ''
 
   const refreshLocations = useCallback(async () => {
-    if (!supabase || !businessId) { setLocations([]); setSelectedLocationIdState(''); return }
+    if (!supabase || !businessId) { setAllLocations([]); setSelectedLocationIdState(''); return }
     setLoadingLocations(true)
     const { data, error } = await supabase.from('business_locations')
       .select('id,business_id,name,code,address,is_default,is_active')
-      .eq('business_id', businessId).eq('is_active', true)
+      .eq('business_id', businessId)
       .order('is_default', { ascending: false }).order('name')
     if (!error) {
-      const active = (data ?? []) as BusinessLocation[]
-      setLocations(active)
+      const all = (data ?? []) as BusinessLocation[]
+      const active = all.filter(item => item.is_active)
+      setAllLocations(all)
       const saved = storageKey ? window.localStorage.getItem(storageKey) : null
       const next = active.find(item => item.id === saved)?.id ?? active.find(item => item.is_default)?.id ?? active[0]?.id ?? ''
       setSelectedLocationIdState(next)
@@ -49,6 +51,7 @@ export function LocationProvider({ businessId, userId, children }: { businessId:
 
   useEffect(() => { void refreshLocations() }, [refreshLocations])
 
+  const locations = allLocations.filter(item => item.is_active)
   const setSelectedLocationId = useCallback((id: string) => {
     if (!locations.some(item => item.id === id)) return
     setSelectedLocationIdState(id)
@@ -56,7 +59,7 @@ export function LocationProvider({ businessId, userId, children }: { businessId:
   }, [locations, storageKey])
 
   const selectedLocation = locations.find(item => item.id === selectedLocationId) ?? null
-  const value = useMemo(() => ({ locations, selectedLocation, selectedLocationId, setSelectedLocationId, loadingLocations, refreshLocations }), [locations, selectedLocation, selectedLocationId, setSelectedLocationId, loadingLocations, refreshLocations])
+  const value = useMemo(() => ({ locations, allLocations, selectedLocation, selectedLocationId, setSelectedLocationId, loadingLocations, refreshLocations }), [locations, allLocations, selectedLocation, selectedLocationId, setSelectedLocationId, loadingLocations, refreshLocations])
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>
 }

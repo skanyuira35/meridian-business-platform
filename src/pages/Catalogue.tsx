@@ -168,7 +168,7 @@ export default function Catalogue({
   async function loadData() {
     const requestId = ++loadRequestRef.current
     if (!supabase || !user || !selectedLocationId) {
-      setError('Your Supabase connection is unavailable.')
+      setError(!supabase ? 'Your Supabase connection is unavailable.' : !selectedLocationId ? 'Choose an active location to load its catalogue.' : 'Sign in to continue.')
       setLoading(false)
       return
     }
@@ -474,6 +474,8 @@ export default function Catalogue({
             business_id: business.id,
             item_type: categoryForm.item_type,
           })
+          .select()
+          .single()
 
     if (result.error) {
       setError(result.error.message)

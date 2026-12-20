@@ -355,10 +355,11 @@ export default function Catalogue({
       return
     }
 
-    if (!editingItem && result.data?.id) {
+    const savedItemId = (result.data as CatalogueItem | null)?.id
+    if (!editingItem && savedItemId) {
       const { error: locationLinkError } = await supabase
         .from('location_catalog_items')
-        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_item_id: result.data.id })
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_item_id: savedItemId })
       if (locationLinkError) {
         setError('Item saved, but location assignment failed: ' + locationLinkError.message)
         setSaving(false)
@@ -480,10 +481,11 @@ export default function Catalogue({
       return
     }
 
-    if (!editingCategory && result.data?.id) {
+    const savedCategoryId = (result.data as Category | null)?.id
+    if (!editingCategory && savedCategoryId) {
       const { error: locationLinkError } = await supabase
         .from('location_catalog_categories')
-        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_category_id: result.data.id, item_type: categoryForm.item_type })
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_category_id: savedCategoryId, item_type: categoryForm.item_type })
       if (locationLinkError) {
         setError('Category saved, but location assignment failed: ' + locationLinkError.message)
         setSaving(false)

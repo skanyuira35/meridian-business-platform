@@ -22,13 +22,14 @@ create table public.location_catalog_categories (
   business_id uuid not null,
   location_id uuid not null,
   catalog_category_id uuid not null,
+  item_type text not null check (item_type in ('product','service')),
   created_by uuid not null default auth.uid() references auth.users(id),
   created_at timestamptz not null default now(),
   constraint location_catalog_categories_pk primary key (business_id, location_id, catalog_category_id),
   constraint location_catalog_categories_location_fk foreign key (business_id, location_id)
     references public.business_locations(business_id, id) on delete cascade,
-  constraint location_catalog_categories_category_fk foreign key (business_id, catalog_category_id)
-    references public.catalog_categories(business_id, id) on delete cascade
+  constraint location_catalog_categories_category_fk foreign key (business_id, catalog_category_id, item_type)
+    references public.catalog_categories(business_id, id, item_type) on delete cascade
 );
 
 create index location_catalog_categories_lookup_idx
@@ -53,7 +54,7 @@ create policy location_catalog_categories_insert_for_managers
 revoke all on public.location_catalog_items, public.location_catalog_categories from public, anon, authenticated;
 grant select on public.location_catalog_items, public.location_catalog_categories to authenticated;
 grant insert (business_id, location_id, catalog_item_id) on public.location_catalog_items to authenticated;
-grant insert (business_id, location_id, catalog_category_id) on public.location_catalog_categories to authenticated;
+grant insert (business_id, location_id, catalog_category_id, item_type) on public.location_catalog_categories to authenticated;
 
 -- Existing catalogue records remain available in their historical/default location.
 insert into public.location_catalog_items(business_id, location_id, catalog_item_id, created_by)
@@ -62,8 +63,8 @@ from public.catalog_items ci
 join public.business_locations bl on bl.business_id=ci.business_id and bl.is_default
 on conflict do nothing;
 
-insert into public.location_catalog_categories(business_id, location_id, catalog_category_id, created_by)
-select cc.business_id, bl.id, cc.id, cc.created_by
+insert into public.location_catalog_categories(business_id, location_id, catalog_category_id, item_type, created_by)
+select cc.business_id, bl.id, cc.id, cc.item_type, cc.created_by
 from public.catalog_categories cc
 join public.business_locations bl on bl.business_id=cc.business_id and bl.is_default
 on conflict do nothing;

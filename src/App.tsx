@@ -32,6 +32,7 @@ import TeamManagement from './pages/TeamManagement'
 import Subscriptions from './pages/Subscriptions'
 import HelpGuide from './pages/HelpGuide'
 import SettingsPage from './pages/Settings'
+import Locations from './pages/Locations'
 import Auth from './pages/Auth'
 import BusinessOnboarding from './pages/BusinessOnboarding'
 import { useAuth } from './contexts/AuthContext'
@@ -287,6 +288,7 @@ export default function App() {
             <Route path="/subscriptions" element={business ? <Subscriptions /> : <Placeholder title="Subscriptions & Add-ons" description="Manage your SKM plan, capacity and optional features." icon={<CreditCard size={25} />} />} />
 
             <Route path="/settings" element={<SettingsPage business={business} user={user} onSignOut={handleSignOut} />} />
+            <Route path="/locations" element={business ? <Locations business={business} /> : <Placeholder title="Business Locations" description="Manage branches, stores and warehouses." icon={<Store size={25} />} />} />
             <Route path="/settings/help" element={<HelpGuide />} />
             <Route path="/help" element={<Navigate to="/settings/help" replace />} />
 

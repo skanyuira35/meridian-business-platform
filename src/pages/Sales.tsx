@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 
 interface Business {
   id: string
@@ -61,6 +62,7 @@ interface SaleItem {
 interface Sale {
   id: string
   business_id: string
+  location_id: string
   sale_number: string
   receipt_number: string | null
   sale_date: string
@@ -178,6 +180,7 @@ function calculateLineTotal(item: SaleFormItem, currency: string): number {
 
 export default function Sales({ business }: { business: Business }) {
   const { user } = useAuth()
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const [sales, setSales] = useState<Sale[]>([])
   const [catalogue, setCatalogue] = useState<CatalogueItem[]>([])
@@ -505,7 +508,7 @@ export default function Sales({ business }: { business: Business }) {
     setSaving(true)
     setError('')
 
-    const { error: saveError } = await supabase.rpc('save_sale', {
+    const { data: savedSaleId, error: saveError } = await supabase.rpc('save_sale', {
       p_business_id: business.id,
       p_sale_id: editingSale?.id ?? null,
       p_sale_number:
@@ -520,6 +523,25 @@ export default function Sales({ business }: { business: Business }) {
     if (saveError) {
       setError(saveError.message)
       setSaving(false)
+      return
+    }
+
+    const saleId = editingSale?.id ?? (typeof savedSaleId === 'string' ? savedSaleId : '')
+    if (!saleId || !selectedLocationId) {
+      setError('The sale was saved, but its location could not be confirmed. Refresh and check the draft before completing it.')
+      setSaving(false)
+      await loadData()
+      return
+    }
+    const { error: locationError } = await supabase.rpc('update_sale_location', {
+      p_business_id: business.id,
+      p_sale_id: saleId,
+      p_location_id: selectedLocationId,
+    })
+    if (locationError) {
+      setError('The sale draft was saved, but its location was not updated: ' + locationError.message)
+      setSaving(false)
+      await loadData()
       return
     }
 
@@ -732,7 +754,7 @@ export default function Sales({ business }: { business: Business }) {
             Sales & Receipts
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Manage sales, payments and customer receipts.
+            Manage sales, payments and customer receipts. New drafts use the active location: {selectedLocation?.name ?? 'loading'}.
           </p>
           {role && (
             <p className="mt-1 text-xs text-gray-400 dark:text-gray-300">

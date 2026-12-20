@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { MapPin, Plus, RefreshCw, Store, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 
 interface Business { id: string; name: string }
 interface Location { id: string; name: string; code: string | null; address: string | null; is_default: boolean; is_active: boolean; created_at: string }
 
 export default function Locations({ business }: { business: Business }) {
   const { user } = useAuth()
+  const { refreshLocations } = useBusinessLocation()
   const [locations, setLocations] = useState<Location[]>([])
   const [limit, setLimit] = useState<number | null>(null)
   const [role, setRole] = useState('')
@@ -63,6 +65,7 @@ export default function Locations({ business }: { business: Business }) {
     setNotice('Location created successfully.')
     setSaving(false)
     await loadData()
+    await refreshLocations()
   }
 
   return (

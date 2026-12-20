@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
   Boxes,
@@ -128,6 +128,7 @@ export default function Catalogue({
 }) {
   const { user } = useAuth()
 
+  const loadRequestRef = useRef(0)
   const [items, setItems] = useState<CatalogueItem[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [role, setRole] = useState('')
@@ -163,6 +164,7 @@ export default function Catalogue({
   )
 
   async function loadData() {
+    const requestId = ++loadRequestRef.current
     if (!supabase || !user) {
       setError('Your Supabase connection is unavailable.')
       setLoading(false)
@@ -193,6 +195,8 @@ export default function Catalogue({
           .eq('user_id', user.id)
           .maybeSingle(),
       ])
+
+    if (requestId !== loadRequestRef.current) return
 
     if (itemsResult.error || categoriesResult.error) {
       setError(
@@ -529,7 +533,7 @@ export default function Catalogue({
           <h1>Products &amp; Services</h1>
 
           <p className="page-subtitle">
-            Organise what your business sells, its categories and prices.
+            Organise what your business sells, its categories and prices. Catalogue items are shared across your business locations.
           </p>
         </div>
 

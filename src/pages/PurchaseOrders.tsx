@@ -181,7 +181,7 @@ export default function PurchaseOrders({
   business: Business
 }) {
   const { user } = useAuth()
-  const { locations } = useBusinessLocation()
+  const { allLocations } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -741,7 +741,7 @@ export default function PurchaseOrders({
                   )
                   const receiptLocations = Array.from(new Set(
                     receipts.filter(receipt => receipt.purchase_order_id === order.id)
-                      .map(receipt => locations.find(location => location.id === receipt.location_id)?.name ?? 'Inactive location')
+                      .map(receipt => allLocations.find(location => location.id === receipt.location_id)?.name ?? 'Inactive location')
                   ))
 
                   return (

@@ -181,7 +181,7 @@ export default function PurchaseOrders({
   business: Business
 }) {
   const { user } = useAuth()
-  const { allLocations } = useBusinessLocation()
+  const { allLocations, selectedLocationId } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -237,12 +237,10 @@ export default function PurchaseOrders({
       roleResult,
     ] = await Promise.all([
       supabase
-        .from('catalog_items')
-        .select('id, name, sku, unit_label')
+        .from('location_catalog_items')
+        .select('catalog_items(id, name, sku, unit_label)')
         .eq('business_id', business.id)
-        .eq('item_type', 'product')
-        .eq('is_active', true)
-        .order('name'),
+        .eq('location_id', selectedLocationId),
 
       supabase
         .from('business_contacts')
@@ -298,7 +296,7 @@ export default function PurchaseOrders({
       return
     }
 
-    setProducts((productsResult.data ?? []) as Product[])
+    setProducts((productsResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as Product] : []))
     setSuppliers((suppliersResult.data ?? []) as Supplier[])
     setApprovedPlans((plansResult.data ?? []) as ApprovedPlan[])
     setOrders((ordersResult.data ?? []) as PurchaseOrder[])
@@ -312,7 +310,7 @@ export default function PurchaseOrders({
   useEffect(() => {
     void loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase()

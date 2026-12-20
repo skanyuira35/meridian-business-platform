@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Check, PackageCheck, X } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 
 interface Business {
   id: string
@@ -59,6 +60,7 @@ export default function PurchaseReceivingDialog({
   onClose,
   onReceived,
 }: Props) {
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
   const [receiptNumber, setReceiptNumber] = useState(
     generateReceiptNumber(),
   )
@@ -115,14 +117,17 @@ export default function PurchaseReceivingDialog({
       }
     }
 
+    if (!selectedLocationId) { setError('Select an active receiving location first.'); return }
+
     setSaving(true)
     setError('')
 
     const { error: rpcError } = await supabase.rpc(
-      'receive_purchase_order',
+      'receive_purchase_order_at_location',
       {
         p_business_id: business.id,
         p_order_id: order.id,
+        p_location_id: selectedLocationId,
         p_receipt_number: receiptNumber.trim(),
         p_notes: notes.trim() || null,
         p_items: receivedItems,
@@ -184,6 +189,7 @@ export default function PurchaseReceivingDialog({
           </label>
 
           <div className="receiving-intro">
+            <p><strong>Receiving location:</strong> {selectedLocation?.name ?? 'No active location selected'}</p>
             <PackageCheck size={20} />
             <div>
               <strong>Delivered quantities</strong>

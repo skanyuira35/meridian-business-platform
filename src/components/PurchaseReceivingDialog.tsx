@@ -189,13 +189,11 @@ export default function PurchaseReceivingDialog({
           </label>
 
           <div className="receiving-intro">
-            <p><strong>Receiving location:</strong> {selectedLocation?.name ?? 'No active location selected'}</p>
             <PackageCheck size={20} />
             <div>
-              <strong>Delivered quantities</strong>
+              <strong>Receiving into: {selectedLocation?.name ?? 'No active location selected'}</strong>
               <p>
-                Enter only the quantities physically received.
-                Leave undelivered products at zero.
+                Enter only the quantities physically received. Leave undelivered products at zero.
               </p>
             </div>
           </div>

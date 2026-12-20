@@ -28,19 +28,19 @@ export default function StockTransfers({ business }: { business: Business }) {
     if (!supabase || !user) { setLoading(false); return }
     setLoading(true); setError('')
     const [productResult, transferResult, itemResult] = await Promise.all([
-      supabase.from('catalog_items').select('id,name,sku,unit_label').eq('business_id',business.id).eq('item_type','product').eq('is_active',true).order('name'),
+      supabase.from('location_catalog_items').select('catalog_items(id,name,sku,unit_label)').eq('business_id',business.id).eq('location_id',selectedLocationId),
       supabase.from('stock_transfers').select('id,transfer_number,source_location_id,destination_location_id,status,notes,transferred_at').eq('business_id',business.id).order('transferred_at',{ascending:false}).limit(100),
       supabase.from('stock_transfer_items').select('transfer_id,catalog_item_id,quantity').eq('business_id',business.id),
     ])
     const failure=productResult.error ?? transferResult.error ?? itemResult.error
     if (failure) setError(failure.message)
     else {
-      setProducts((productResult.data ?? []) as Product[])
+      setProducts((productResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as Product] : []))
       setTransfers((transferResult.data ?? []) as Transfer[])
       setItems((itemResult.data ?? []) as TransferItem[])
     }
     setLoading(false)
-  },[business.id,user?.id])
+  },[business.id,user?.id,selectedLocationId])
 
   useEffect(()=>{void loadData()},[loadData])
 

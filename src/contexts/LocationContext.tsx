@@ -33,6 +33,8 @@ export function LocationProvider({ businessId, userId, children }: { businessId:
   const refreshLocations = useCallback(async () => {
     if (!supabase || !businessId) { setAllLocations([]); setSelectedLocationIdState(''); return }
     setLoadingLocations(true)
+    setAllLocations([])
+    setSelectedLocationIdState('')
     const { data, error } = await supabase.from('business_locations')
       .select('id,business_id,name,code,address,is_default,is_active')
       .eq('business_id', businessId)

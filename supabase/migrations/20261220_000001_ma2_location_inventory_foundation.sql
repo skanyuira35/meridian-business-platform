@@ -117,7 +117,8 @@ create table public.stock_transfers (
     references public.business_locations(business_id,id),
   constraint stock_transfers_destination_location_fk foreign key (business_id,destination_location_id)
     references public.business_locations(business_id,id),
-  constraint stock_transfers_business_number_key unique (business_id,transfer_number)
+  constraint stock_transfers_business_number_key unique (business_id,transfer_number),
+  constraint stock_transfers_business_id_id_key unique (business_id,id)
 );
 
 create table public.stock_transfer_items (
@@ -212,9 +213,55 @@ begin
 end;
 $function$;
 
+
 create trigger inventory_stock_mirror_default_location
 after insert or update on public.inventory_stock
 for each row execute function private.mirror_legacy_stock_to_default_location();
+
+-- Transfers that touch the default location must remain visible in the existing
+-- inventory screen until the location-aware UI replaces the legacy data source.
+create or replace function private.sync_default_location_stock_to_legacy()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+begin
+  if exists(
+    select 1 from public.business_locations l
+    where l.id=new.location_id and l.business_id=new.business_id
+      and l.is_default and l.is_active
+  ) then
+    update public.inventory_stock s
+    set quantity_on_hand=new.quantity_on_hand,
+        reorder_level=new.reorder_level,
+        average_unit_cost_minor=new.average_unit_cost_minor,
+        updated_at=new.updated_at
+    where s.business_id=new.business_id
+      and s.catalog_item_id=new.catalog_item_id
+      and (s.quantity_on_hand,s.reorder_level,s.average_unit_cost_minor)
+          is distinct from
+          (new.quantity_on_hand,new.reorder_level,new.average_unit_cost_minor);
+
+    if not found then
+      insert into public.inventory_stock(
+        business_id,catalog_item_id,quantity_on_hand,reorder_level,
+        average_unit_cost_minor,created_by,created_at,updated_at
+      ) values(
+        new.business_id,new.catalog_item_id,new.quantity_on_hand,new.reorder_level,
+        new.average_unit_cost_minor,new.created_by,new.created_at,new.updated_at
+      )
+      on conflict(business_id,catalog_item_id) do nothing;
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+create trigger location_stock_sync_default_to_legacy
+after insert or update on public.location_inventory_stock
+for each row execute function private.sync_default_location_stock_to_legacy();
+
 
 create or replace function private.mirror_legacy_movement_to_default_location()
 returns trigger
@@ -394,35 +441,6 @@ $function$;
 
 revoke all on function public.create_business_location(uuid,text,text,text) from public,anon;
 grant execute on function public.create_business_location(uuid,text,text,text) to authenticated;
-
-create or replace function public.set_default_business_location(
-  p_business_id uuid,
-  p_location_id uuid
-)
-returns void
-language plpgsql
-security definer
-set search_path to ''
-as $function$
-begin
-  if auth.uid() is null then raise exception 'Authentication is required.'; end if;
-  if not private.has_business_role(p_business_id,array['owner','admin','manager']::text[]) then
-    raise exception 'You do not have permission to change the default location.';
-  end if;
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_business_id::text,0));
-  if not exists(select 1 from public.business_locations l
-    where l.id=p_location_id and l.business_id=p_business_id and l.is_active) then
-    raise exception 'Choose an active location belonging to this business.';
-  end if;
-  update public.business_locations set is_default=false,updated_at=now()
-  where business_id=p_business_id and is_default;
-  update public.business_locations set is_default=true,updated_at=now()
-  where id=p_location_id and business_id=p_business_id;
-end;
-$function$;
-
-revoke all on function public.set_default_business_location(uuid,uuid) from public,anon;
-grant execute on function public.set_default_business_location(uuid,uuid) to authenticated;
 
 -- Atomic inter-location transfer: locks balances in stable order, prevents
 -- negative stock, and records paired transfer-out / transfer-in ledger entries.

@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Boxes,
   Check,
@@ -156,6 +156,7 @@ export default function Inventory({
   const { user } = useAuth()
   const { selectedLocation, selectedLocationId } = useBusinessLocation()
 
+  const loadRequestRef = useRef(0)
   const [products, setProducts] = useState<Product[]>([])
   const [stocks, setStocks] = useState<Stock[]>([])
   const [movements, setMovements] = useState<Movement[]>([])
@@ -176,15 +177,25 @@ export default function Inventory({
   const canManage = ['owner', 'admin', 'manager'].includes(role)
 
   async function loadData() {
+    const requestId = ++loadRequestRef.current
     if (!supabase || !user) {
       setError('Your Supabase connection is unavailable.')
       setLoading(false)
       return
     }
 
-    if (!selectedLocationId) { setLoading(true); return }
+    if (!selectedLocationId) {
+      setProducts([])
+      setStocks([])
+      setMovements([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError('')
+    setProducts([])
+    setStocks([])
+    setMovements([])
 
     const [productsResult, stockResult, movementsResult, roleResult] =
       await Promise.all([
@@ -216,6 +227,8 @@ export default function Inventory({
           .eq('user_id', user.id)
           .maybeSingle(),
       ])
+
+    if (requestId !== loadRequestRef.current) return
 
     if (
       productsResult.error ||

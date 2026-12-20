@@ -926,7 +926,7 @@ export default function Sales({ business }: { business: Business }) {
                       </td>
 
                       <td className="px-4 py-3 whitespace-nowrap">
-                        {locations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}
+                        {allLocations.find(location => location.id === sale.location_id)?.name ?? 'Unknown location'}
                       </td>
 
                       <td className="px-4 py-3 font-medium whitespace-nowrap">

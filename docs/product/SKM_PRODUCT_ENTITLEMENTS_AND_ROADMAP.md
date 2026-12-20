@@ -797,3 +797,8 @@ Verification:
 - [ ] Test purchase receiving into a location that does not yet list the product.
 - [ ] Verify sales and purchase product selectors show only the active location catalogue.
 - [ ] Promote to production only after preview acceptance.
+
+- `20261220_000013_ma4_backfill_existing_location_catalogues.sql` backfills products already present in non-default location stock/movement history so existing branches do not lose catalogue visibility.
+- [x] Rollback-only transfer test: a product absent from the destination catalogue was registered there by the transfer RPC and its destination stock balance increased; the transaction was rolled back, leaving live data unchanged.
+- [x] Existing test-business stock and movement records are now represented in their respective location catalogues.
+- [ ] Vercel preview build remains unverified: the last preview build exposed a TypeScript insert-result typing issue, which was corrected afterward; Vercel's deployment API then returned its free daily deployment limit (retry after 24 hours). No production deployment was made.

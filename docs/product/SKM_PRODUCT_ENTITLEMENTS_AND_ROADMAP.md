@@ -711,3 +711,55 @@ Post-apply verification:
 - [ ] Add location-filtered and consolidated reporting.
 
 **Compatibility note:** Until the frontend is switched to location-aware reads and writes, the original inventory screens continue to use the legacy business-wide tables. Those writes are mirrored to the default location. The new transfer RPC operates on the location ledger and keeps the default-location legacy balance synchronized. Non-default location operations will be exposed through the location-aware frontend in the next delivery step.
+
+
+### 15.10 MA3 — location-aware operations and frontend integration (implemented on develop; production rollout pending)
+
+**Status: database migrations applied to the connected Supabase project; frontend changes committed to `develop`; preview build verification and authenticated manual testing remain in progress.**
+
+Database migrations:
+- `20261220_000002_ma3_location_aware_operations.sql`
+- `20261220_000003_ma3_location_rpc_hardening.sql`
+- `20261220_000004_ma3_preserve_staff_sale_completion.sql`
+- `20261220_000005_ma3_receipt_location_ledger_link.sql`
+- `20261220_000006_ma3_location_management.sql`
+- `20261220_000007_ma3_location_query_indexes.sql`
+- `20261220_000008_ma3_private_location_rpcs.sql`
+- `20261220_000009_ma3_location_reactivation_capacity.sql`
+
+Database changes:
+- Added a location-aware inventory movement RPC for opening stock, receipts, issues and adjustments, with per-location balance locks, average-cost handling and append-only movements.
+- Replaced sale completion's stock deduction path: completed sales now validate and deduct stock from the sale's recorded location, append a location movement and retain the legacy default-location balance mirror.
+- Added a controlled draft-sale location assignment RPC. The frontend assigns new and edited drafts to the active location before completion.
+- Added location-aware purchase-order receiving. A receipt now increases stock at its selected location and records the location on the receipt.
+- Added `purchase_receipt_items.location_inventory_movement_id` while preserving the nullable legacy movement reference. This avoids falsely linking a non-default-location receipt to a business-wide legacy movement row.
+- Added location-specific reorder levels and secure location update/deactivation/reactivation operations. The default location cannot be deactivated; a location with non-zero stock or draft sales cannot be deactivated; reactivation re-checks the plan's hard location capacity.
+- Kept the public location mutation APIs as invoker wrappers over private SECURITY DEFINER functions with explicit authenticated grants and authorization checks.
+- Added indexes for location-scoped sales, receipts, transfer history and movement relationships.
+- Existing plan prices, plan limits and subscription records were not changed.
+
+Frontend changes committed to `develop`:
+- Added a shared active-location context with per-user/per-business persistence and a visible location selector.
+- Added location creation, editing, safe deactivation and reactivation UI with plan-capacity display.
+- Inventory now reads balances and movement history from the selected location and writes movements/reorder levels through location-aware RPCs.
+- Sales drafts are assigned to the active location; sales lists and printed receipts show the location. Sale completion is location-aware in the database.
+- Purchase receiving uses the active location; purchase-order history shows the locations where receipts were recorded.
+- Added a stock-transfer screen with source/destination selection, product/quantity validation, transfer history and paired ledger records.
+- Reports now support both selected-location and all-locations views for sales and stock valuation. Purchase orders and operating expenses remain business-wide and are labelled as such.
+
+Rollback-only database verification:
+- [x] Create and assign a sale draft to a temporary non-default location, complete it, and verify the location balance is deducted by the sale quantity.
+- [x] Verify sale completion appends an `issued` location movement.
+- [x] Seed stock at a temporary source location, transfer to a second location, and verify source/destination balances and exactly two linked transfer movements.
+- [x] Create, submit, approve and receive a temporary purchase order into a non-default location; verify receipt location, location stock, and movement linkage.
+- [x] All temporary records were rolled back; no test locations, orders, receipts, sales or stock movements were retained.
+- [x] Security Advisor no longer flags the new location creation, transfer or sale-location update APIs as public SECURITY DEFINER functions.
+- [x] The remaining RLS-without-policy finding is the existing RPC-only `business_invitations` design; no broad table policy was added.
+- [ ] Complete Vercel preview build and inspect the deployed UI.
+- [ ] Manually test location creation on a plan with capacity for multiple locations, stock adjustment, transfers, sale completion and purchase receiving.
+- [ ] Verify default-location legacy stock mirror against real authenticated workflows.
+- [ ] Add automated browser and database regression tests for multi-location operations.
+- [ ] Review the remaining pre-existing Auth leaked-password protection advisory and older SECURITY DEFINER RPC advisories.
+- [ ] Promote the tested `develop` branch to production only after preview acceptance.
+
+**Important compatibility note:** The legacy inventory tables remain synchronized with the default location for existing workflows. The location-aware sales and purchase-receiving paths now operate against the location ledger. Production application code has not been promoted from `develop`; the connected database migrations are already applied, so the frontend preview and manual verification are required before production promotion.

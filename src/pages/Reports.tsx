@@ -83,6 +83,7 @@ function dateLabel(value: string) {
 export default function Reports({ business }: { business: Business }) {
   const { selectedLocation, selectedLocationId } = useBusinessLocation()
   const [period, setPeriod] = useState<Period>('30')
+  const [reportScope, setReportScope] = useState<'location' | 'business'>('location')
   const [sales, setSales] = useState<Sale[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [stock, setStock] = useState<Stock[]>([])
@@ -94,7 +95,7 @@ export default function Reports({ business }: { business: Business }) {
   const currency = business.currency_code
 
   async function loadReports() {
-    if (!supabase || !selectedLocationId) return
+    if (!supabase || (reportScope === 'location' && !selectedLocationId)) return
 
     setLoading(true)
     setError('')
@@ -103,29 +104,31 @@ export default function Reports({ business }: { business: Business }) {
     start.setDate(start.getDate() - Number(period) + 1)
     const startDate = start.toISOString().slice(0, 10)
 
-    const [salesResult, purchaseResult, stockResult, expensesResult] = await Promise.all([
-      supabase
-        .from('sales')
-        .select('id, sale_number, sale_date, subtotal_minor, discount_minor, tax_minor, total_minor, amount_paid_minor')
-        .eq('business_id', business.id)
-        .eq('location_id', selectedLocationId)
-        .eq('status', 'completed')
-        .gte('sale_date', startDate + 'T00:00:00')
-        .order('sale_date', { ascending: false }),
+    let salesQuery = supabase
+      .from('sales')
+      .select('id, sale_number, sale_date, subtotal_minor, discount_minor, tax_minor, total_minor, amount_paid_minor')
+      .eq('business_id', business.id)
+      .eq('status', 'completed')
+      .gte('sale_date', startDate + 'T00:00:00')
+      .order('sale_date', { ascending: false })
+    let stockQuery = supabase
+      .from('location_inventory_stock')
+      .select('catalog_item_id, quantity_on_hand, average_unit_cost_minor, catalog_items(name, is_active)')
+      .eq('business_id', business.id)
+    if (reportScope === 'location' && selectedLocationId) {
+      salesQuery = salesQuery.eq('location_id', selectedLocationId)
+      stockQuery = stockQuery.eq('location_id', selectedLocationId)
+    }
 
+    const [salesResult, purchaseResult, stockResult, expensesResult] = await Promise.all([
+      salesQuery,
       supabase
         .from('purchase_orders')
         .select('id, total_minor, order_date')
         .eq('business_id', business.id)
         .in('status', ['approved', 'partially_received', 'received'])
         .gte('order_date', startDate),
-
-      supabase
-        .from('location_inventory_stock')
-        .select('catalog_item_id, quantity_on_hand, average_unit_cost_minor, catalog_items(name, is_active)')
-        .eq('business_id', business.id)
-        .eq('location_id', selectedLocationId),
-
+      stockQuery,
       supabase
         .from('business_expenses')
         .select('amount_minor, category, expense_date')
@@ -172,7 +175,7 @@ export default function Reports({ business }: { business: Business }) {
 
   useEffect(() => {
     void loadReports()
-  }, [business.id, period, selectedLocationId])
+  }, [business.id, period, selectedLocationId, reportScope])
 
   const completedSales = useMemo(
     () => sales.reduce(
@@ -328,15 +331,19 @@ export default function Reports({ business }: { business: Business }) {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
             Reports & Analytics
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Sales and stock valuation for {selectedLocation?.name ?? 'the active location'}. Purchase orders and expenses remain business-wide.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{reportScope === 'location' ? 'Sales and stock valuation for ' + (selectedLocation?.name ?? 'the active location') : 'Consolidated sales and stock valuation across all active locations'}. Purchase orders and expenses are business-wide.</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Understand your business performance using recorded figures.
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setReportScope('location')} className={reportScope === 'location' ? 'rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900' : 'rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700'}>Selected location</button>
+          <button type="button" onClick={() => setReportScope('business')} className={reportScope === 'business' ? 'rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900' : 'rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700'}>All locations</button>
+        </div>
         <button
           type="button"
-          onClick={() => void loadReports()}
+          onClick={() => void loadReports()
           disabled={loading}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
         >

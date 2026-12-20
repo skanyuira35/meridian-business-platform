@@ -36,14 +36,11 @@ export default function Locations({ business }: { business: Business }) {
     else setLocations((locationResult.data ?? []) as Location[])
     setRole(roleResult.data?.role ?? '')
     if (accountResult.data) {
-      const { data: link } = await supabase.from('billing_account_businesses').select('billing_account_id').eq('business_id', business.id).maybeSingle()
-      if (link?.billing_account_id) {
-        const { data: sub } = await supabase.from('subscriptions').select('plan_id').eq('billing_account_id', link.billing_account_id).in('status', ['active','trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle()
+      const { data: sub } = await supabase.from('subscriptions').select('plan_id').eq('billing_account_id', String(accountResult.data)).in('status', ['active','trialing']).order('created_at', { ascending: false }).limit(1).maybeSingle()
         if (sub?.plan_id) {
           const { data: entitlement } = await supabase.from('plan_entitlements').select('value_type,numeric_value,enforcement_mode').eq('plan_id', sub.plan_id).eq('entitlement_key', 'locations.per_business').maybeSingle()
           setLimit(entitlement?.value_type === 'number' && entitlement.enforcement_mode === 'hard' && entitlement.numeric_value !== null ? Number(entitlement.numeric_value) : null)
         } else setLimit(null)
-      } else setLimit(null)
     } else setLimit(null)
     setLoading(false)
   }, [business.id, user])
@@ -99,14 +96,14 @@ export default function Locations({ business }: { business: Business }) {
             <label>Location name<input value={name} onChange={event => setName(event.target.value)} maxLength={120} placeholder="e.g. Westlands Branch" required /></label>
             <label>Location code (optional)<input value={code} onChange={event => setCode(event.target.value)} maxLength={32} placeholder="e.g. WST-01" /></label>
             <label>Address (optional)<input value={address} onChange={event => setAddress(event.target.value)} maxLength={300} placeholder="Street, town or area" /></label>
-            <div className="catalogue-form-actions"><button className="secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create location'}</button></div>
+            <div className="catalogue-dialog-actions"><button className="secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create location'}</button></div>
           </form>
         )}
 
         {limitReached && <p className="business-capacity-note">This business has reached its {limit}-location plan capacity. Review Subscriptions to see available plans.</p>}
         {loading ? <div className="catalogue-empty">Loading locations…</div> : locations.length === 0 ? <div className="catalogue-empty"><MapPin size={26} /><strong>No locations found</strong><p>Your business should have a default location. Refresh or contact support if it is missing.</p></div> : (
           <div className="catalogue-table-wrap"><table className="catalogue-table"><thead><tr><th>Location</th><th>Code</th><th>Address</th><th>Status</th></tr></thead><tbody>
-            {locations.map(location => <tr key={location.id}><td><div className="flex items-center gap-2"><Store size={17} /><strong>{location.name}</strong>{location.is_default && <span className="status-badge">Default</span>}</div></td><td>{location.code || '—'}</td><td>{location.address || '—'}</td><td>{location.is_active ? 'Active' : 'Inactive'}</td></tr>)}
+            {locations.map(location => <tr key={location.id}><td><div className="flex items-center gap-2"><Store size={17} /><strong>{location.name}</strong>{location.is_default && <span className="business-capacity-note">Default</span>}</div></td><td>{location.code || '—'}</td><td>{location.address || '—'}</td><td>{location.is_active ? 'Active' : 'Inactive'}</td></tr>)}
           </tbody></table></div>
         )}
       </section>

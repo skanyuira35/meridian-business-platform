@@ -33,6 +33,7 @@ import Subscriptions from './pages/Subscriptions'
 import HelpGuide from './pages/HelpGuide'
 import SettingsPage from './pages/Settings'
 import Locations from './pages/Locations'
+import StockTransfers from './pages/StockTransfers'
 import { LocationProvider } from './contexts/LocationContext'
 import LocationSwitcher from './components/LocationSwitcher'
 import Auth from './pages/Auth'
@@ -293,6 +294,7 @@ export default function App() {
 
             <Route path="/settings" element={<SettingsPage business={business} user={user} onSignOut={handleSignOut} />} />
             <Route path="/locations" element={business ? <Locations business={business} /> : <Placeholder title="Business Locations" description="Manage branches, stores and warehouses." icon={<Store size={25} />} />} />
+            <Route path="/stock-transfers" element={business ? <StockTransfers business={business} /> : <Placeholder title="Stock Transfers" description="Move stock between business locations." icon={<Boxes size={25} />} />} />
             <Route path="/settings/help" element={<HelpGuide />} />
             <Route path="/help" element={<Navigate to="/settings/help" replace />} />
 

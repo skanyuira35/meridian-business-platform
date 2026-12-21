@@ -230,7 +230,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
               </article>
             )
           })}
-          {hasMore && !query && action === 'all' && entity === 'all' && !dateFrom && !dateTo && (
+          {hasMore && (
             <button className="audit-load-more" type="button" onClick={() => void load(false)} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load older activity'}</button>
           )}
         </div>

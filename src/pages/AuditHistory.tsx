@@ -195,7 +195,6 @@ export default function AuditHistory({ business, userId }: { business: Business;
 
   const transferRows = rows.filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT')
   const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
-  const transferChildren = new Set(['stock_transfer_items','location_inventory_movements','location_inventory_stock','inventory_stock','inventory_movements'])
   const isTransferChild = (row: ActivityRow) => {
     if (row.entity_table === 'stock_transfers') return false
     if (row.request_id && transferRequestIds.has(row.request_id)) return true

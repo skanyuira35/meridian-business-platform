@@ -23,6 +23,8 @@ interface ActivityRow {
   request_id: string | null
 }
 interface TransferSummary {
+  source_id: string
+  destination_id: string
   transfer_number: string
   source_name: string
   destination_name: string
@@ -50,6 +52,8 @@ const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""'
 export default function AuditHistory({ business, userId }: { business: Business; userId: string }) {
   const [rows, setRows] = useState<ActivityRow[]>([])
   const [transferSummaries, setTransferSummaries] = useState<Record<string, TransferSummary>>({})
+  const [locations, setLocations] = useState<{ id: string; name: string }[]>([])
+  const [locationFilter, setLocationFilter] = useState('all')
   const rowsRef = useRef<ActivityRow[]>([])
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
@@ -94,6 +98,8 @@ export default function AuditHistory({ business, userId }: { business: Business;
       setLoadingMore(false)
       return
     }
+    const { data: locationData } = await supabase.from('business_locations').select('id,name').eq('business_id', business.id).order('name')
+    setLocations((locationData ?? []) as { id: string; name: string }[])
     const from = reset ? 0 : rowsRef.current.length
     if (reset) rowsRef.current = []
     const { data, error: queryError } = await supabase.from('business_activity_logs').select('*')
@@ -138,6 +144,8 @@ export default function AuditHistory({ business, userId }: { business: Business;
           }
           const summaries: Record<string, TransferSummary> = {}
           for (const transfer of transferRecords) summaries[transfer.id] = {
+            source_id: transfer.source_location_id,
+            destination_id: transfer.destination_location_id,
             transfer_number: transfer.transfer_number,
             source_name: locationById.get(transfer.source_location_id) ?? 'Unknown location',
             destination_name: locationById.get(transfer.destination_location_id) ?? 'Unknown location',
@@ -161,6 +169,13 @@ export default function AuditHistory({ business, userId }: { business: Business;
     return rows.filter(row => {
       if (action !== 'all' && row.action !== action) return false
       if (entity !== 'all' && row.entity_table !== entity) return false
+      if (locationFilter !== 'all') {
+        if (row.entity_table === 'stock_transfers' && row.entity_id) {
+          const transfer = transferSummaries[row.entity_id]
+          if (transfer && transfer.source_id !== locationFilter && transfer.destination_id !== locationFilter) return false
+          if (!transfer && row.location_id !== locationFilter) return false
+        } else if (row.location_id && row.location_id !== locationFilter) return false
+      }
       const date = row.created_at.slice(0, 10)
       if (dateFrom && date < dateFrom) return false
       if (dateTo && date > dateTo) return false
@@ -176,7 +191,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
         ...(row.changed_fields ?? []),
       ].some(value => String(value ?? '').toLowerCase().includes(needle))
     })
-  }, [rows, query, action, entity, dateFrom, dateTo, transferSummaries])
+  }, [rows, query, action, entity, dateFrom, dateTo, transferSummaries, locationFilter])
 
   const transferRows = rows.filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT')
   const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
@@ -184,11 +199,8 @@ export default function AuditHistory({ business, userId }: { business: Business;
   const isTransferChild = (row: ActivityRow) => {
     if (row.entity_table === 'stock_transfers') return false
     if (row.request_id && transferRequestIds.has(row.request_id)) return true
-    if (transferChildren.has(row.entity_table)) {
-      return transferRows.some(transfer =>
-        transfer.actor_user_id === row.actor_user_id &&
-        Math.abs(new Date(transfer.created_at).getTime() - new Date(row.created_at).getTime()) <= 3000)
-    }
+    // Collapse child writes only when the database attached the same request ID.
+    // Never infer a relationship from actor + timestamp: that can hide unrelated work.
     return false
   }
   const logicalRows = rows.filter(row => !isTransferChild(row))
@@ -202,12 +214,17 @@ export default function AuditHistory({ business, userId }: { business: Business;
   }), [logicalRows])
 
   function exportCsv() {
-    const header = ['Date','Action','Record type','Record ID','Actor','Role','Location','Changed fields']
-    const body = visibleFiltered.map(row => [
-      row.created_at, row.action, entityLabels[row.entity_table] ?? titleCase(row.entity_table),
-      row.entity_id, row.actor_name ?? row.actor_user_id ?? row.actor_type, row.actor_role,
-      row.location_name, (row.changed_fields ?? []).join('; '),
-    ])
+    const header = ['Date','Action','Record type','Record ID','Actor','Role','Location','From','To','Transfer number','Status','Products and quantities','Notes','Changed fields']
+    const body = visibleFiltered.map(row => {
+      const transfer = row.entity_table === 'stock_transfers' && row.entity_id ? transferSummaries[row.entity_id] : undefined
+      return [
+        row.created_at, row.action, entityLabels[row.entity_table] ?? titleCase(row.entity_table),
+        row.entity_id, row.actor_name ?? row.actor_user_id ?? row.actor_type, row.actor_role,
+        row.location_name, transfer?.source_name, transfer?.destination_name, transfer?.transfer_number,
+        transfer?.status, transfer?.items.map(item => `${item.name}${item.sku ? ` (${item.sku})` : ''}: ${item.quantity}`).join(' | '),
+        transfer?.notes, (row.changed_fields ?? []).join('; '),
+      ]
+    })
     const csv = [header, ...body].map(line => line.map(csvCell).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const anchor = document.createElement('a')
@@ -235,7 +252,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
         <div>
           <p className="eyebrow">BUSINESS CONTROL & ACCOUNTABILITY</p>
           <h1>Activity history</h1>
-          <p className="page-subtitle">A reliable record of important changes made across {business.name}.</p>
+          <p className="page-subtitle">A business-wide record of important changes across {business.name}, including activity at every location.</p>
         </div>
         <div className="audit-heading-actions">
           <button className="audit-button secondary" type="button" onClick={() => void load(true)} disabled={loading}>
@@ -249,7 +266,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
 
       <div className="audit-trust-note">
         <ShieldCheck size={18} />
-        <span>Audit records are generated by the database, stored with the original transaction, and cannot be edited or deleted through the application.</span>
+        <span>Business-wide history: location filters include transfers involving that location. Business-level changes remain visible in every location view. Records are generated by the database and cannot be edited or deleted through the application.</span>
       </div>
 
       <div className="audit-stats">
@@ -262,6 +279,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
       <div className="audit-filters">
         <label className="audit-search"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search people, records or changed fields" /></label>
         <label><span>Action</span><select value={action} onChange={event => setAction(event.target.value)}><option value="all">All actions</option><option value="INSERT">Created</option><option value="UPDATE">Updated</option><option value="DELETE">Deleted</option></select></label>
+        <label><span>Location</span><select value={locationFilter} onChange={event => setLocationFilter(event.target.value)}><option value="all">All locations</option>{locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
         <label><span>Record type</span><select value={entity} onChange={event => setEntity(event.target.value)}><option value="all">All record types</option>{Object.entries(entityLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label><span>From</span><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label>
         <label><span>To</span><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label>

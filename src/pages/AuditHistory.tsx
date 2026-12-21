@@ -178,16 +178,33 @@ export default function AuditHistory({ business, userId }: { business: Business;
     })
   }, [rows, query, action, entity, dateFrom, dateTo, transferSummaries])
 
+  const transferRows = rows.filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT')
+  const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
+  const transferChildren = new Set(['stock_transfer_items','location_inventory_movements','location_inventory_stock','inventory_stock','inventory_movements'])
+  const isTransferChild = (row: ActivityRow) => {
+    if (row.entity_table === 'stock_transfers') return true
+    if (row.request_id && transferRequestIds.has(row.request_id)) return false
+    if (transferChildren.has(row.entity_table)) {
+      const matchingTransfer = transferRows.find(transfer =>
+        transfer.actor_user_id === row.actor_user_id &&
+        Math.abs(new Date(transfer.created_at).getTime() - new Date(row.created_at).getTime()) <= 3000)
+      if (matchingTransfer) return false
+    }
+    return false
+  }
+  const logicalRows = rows.filter(row => !isTransferChild(row))
+  const visibleFiltered = filtered.filter(row => !isTransferChild(row))
+
   const counts = useMemo(() => ({
-    total: rows.length,
-    created: rows.filter(row => row.action === 'INSERT').length,
-    updated: rows.filter(row => row.action === 'UPDATE').length,
-    deleted: rows.filter(row => row.action === 'DELETE').length,
-  }), [rows])
+    total: logicalRows.length,
+    created: logicalRows.filter(row => row.action === 'INSERT').length,
+    updated: logicalRows.filter(row => row.action === 'UPDATE').length,
+    deleted: logicalRows.filter(row => row.action === 'DELETE').length,
+  }), [logicalRows])
 
   function exportCsv() {
     const header = ['Date','Action','Record type','Record ID','Actor','Role','Location','Changed fields']
-    const body = filtered.map(row => [
+    const body = visibleFiltered.map(row => [
       row.created_at, row.action, entityLabels[row.entity_table] ?? titleCase(row.entity_table),
       row.entity_id, row.actor_name ?? row.actor_user_id ?? row.actor_type, row.actor_role,
       row.location_name, (row.changed_fields ?? []).join('; '),
@@ -211,20 +228,7 @@ export default function AuditHistory({ business, userId }: { business: Business;
     }
   }
 
-  const transferRows = rows.filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT')
-  const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
-  const transferChildren = new Set(['stock_transfer_items','location_inventory_movements','location_inventory_stock','inventory_stock','inventory_movements'])
-  const visibleFiltered = filtered.filter(row => {
-    if (row.entity_table === 'stock_transfers') return true
-    if (row.request_id && transferRequestIds.has(row.request_id)) return false
-    if (transferChildren.has(row.entity_table)) {
-      const matchingTransfer = transferRows.find(transfer =>
-        transfer.actor_user_id === row.actor_user_id &&
-        Math.abs(new Date(transfer.created_at).getTime() - new Date(row.created_at).getTime()) <= 3000)
-      if (matchingTransfer) return false
-    }
-    return true
-  })
+
 
   return (
     <section className="audit-page">

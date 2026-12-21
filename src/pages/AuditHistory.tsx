@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Download, RefreshCw, Search, ShieldCheck, Clock3, MapPin, ChevronDown } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import '../audit.css'
@@ -39,6 +39,7 @@ const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""'
 
 export default function AuditHistory({ business, userId }: { business: Business; userId: string }) {
   const [rows, setRows] = useState<ActivityRow[]>([])
+  const rowsRef = useRef<ActivityRow[]>([])
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -82,7 +83,8 @@ export default function AuditHistory({ business, userId }: { business: Business;
       setLoadingMore(false)
       return
     }
-    const from = reset ? 0 : rows.length
+    const from = reset ? 0 : rowsRef.current.length
+    if (reset) rowsRef.current = []
     const { data, error: queryError } = await supabase.from('business_activity_logs').select('*')
       .eq('business_id', business.id).order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1)
     if (queryError) {
@@ -90,12 +92,13 @@ export default function AuditHistory({ business, userId }: { business: Business;
       if (reset) setRows([])
     } else {
       const next = (data ?? []) as ActivityRow[]
-      setRows(current => reset ? next : [...current, ...next])
+      rowsRef.current = reset ? next : [...rowsRef.current, ...next]
+      setRows(rowsRef.current)
       setHasMore(next.length === PAGE_SIZE)
     }
     setLoading(false)
     setLoadingMore(false)
-  }, [business.id, userId, rows.length])
+  }, [business.id, userId])
 
   useEffect(() => { void load(true) }, [load])
 

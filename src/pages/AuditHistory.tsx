@@ -20,6 +20,16 @@ interface ActivityRow {
   old_values: Record<string, unknown> | null
   new_values: Record<string, unknown> | null
   created_at: string
+  request_id: string | null
+}
+interface TransferSummary {
+  transfer_number: string
+  source_name: string
+  destination_name: string
+  status: string
+  notes: string | null
+  transferred_at: string
+  items: { name: string; sku: string | null; quantity: number }[]
 }
 const PAGE_SIZE = 100
 const entityLabels: Record<string, string> = {
@@ -39,6 +49,7 @@ const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""'
 
 export default function AuditHistory({ business, userId }: { business: Business; userId: string }) {
   const [rows, setRows] = useState<ActivityRow[]>([])
+  const [transferSummaries, setTransferSummaries] = useState<Record<string, TransferSummary>>({})
   const rowsRef = useRef<ActivityRow[]>([])
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
@@ -92,9 +103,52 @@ export default function AuditHistory({ business, userId }: { business: Business;
       if (reset) setRows([])
     } else {
       const next = (data ?? []) as ActivityRow[]
-      rowsRef.current = reset ? next : [...rowsRef.current, ...next]
-      setRows(rowsRef.current)
+      const combined = reset ? next : [...rowsRef.current, ...next]
+      rowsRef.current = combined
+      setRows(combined)
       setHasMore(next.length === PAGE_SIZE)
+
+      // Resolve transfer headers and item names so the timeline can present one
+      // human-readable business event instead of its underlying ledger writes.
+      const transferIds = [...new Set(combined
+        .filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT' && row.entity_id)
+        .map(row => row.entity_id as string))]
+      if (transferIds.length) {
+        const [transferResult, itemResult] = await Promise.all([
+          supabase.from('stock_transfers').select('id,transfer_number,source_location_id,destination_location_id,status,notes,transferred_at').eq('business_id', business.id).in('id', transferIds),
+          supabase.from('stock_transfer_items').select('transfer_id,catalog_item_id,quantity').eq('business_id', business.id).in('transfer_id', transferIds),
+        ])
+        if (!transferResult.error && !itemResult.error) {
+          const transferRecords = transferResult.data ?? []
+          const transferItems = itemResult.data ?? []
+          const catalogIds = [...new Set(transferItems.map((item: any) => item.catalog_item_id))]
+          const locationIds = [...new Set(transferRecords.flatMap((item: any) => [item.source_location_id, item.destination_location_id]))]
+          const [catalogResult, locationResult] = await Promise.all([
+            catalogIds.length ? supabase.from('catalog_items').select('id,name,sku').eq('business_id', business.id).in('id', catalogIds) : Promise.resolve({ data: [], error: null }),
+            locationIds.length ? supabase.from('business_locations').select('id,name').eq('business_id', business.id).in('id', locationIds) : Promise.resolve({ data: [], error: null }),
+          ])
+          const catalogById = new Map((catalogResult.data ?? []).map((item: any) => [item.id, item]))
+          const locationById = new Map((locationResult.data ?? []).map((item: any) => [item.id, item.name]))
+          const itemMap = new Map<string, TransferSummary['items']>()
+          for (const item of transferItems) {
+            const product = catalogById.get(item.catalog_item_id)
+            const list = itemMap.get(item.transfer_id) ?? []
+            list.push({ name: product?.name ?? 'Unknown product', sku: product?.sku ?? null, quantity: Number(item.quantity) })
+            itemMap.set(item.transfer_id, list)
+          }
+          const summaries: Record<string, TransferSummary> = {}
+          for (const transfer of transferRecords) summaries[transfer.id] = {
+            transfer_number: transfer.transfer_number,
+            source_name: locationById.get(transfer.source_location_id) ?? 'Unknown location',
+            destination_name: locationById.get(transfer.destination_location_id) ?? 'Unknown location',
+            status: transfer.status,
+            notes: transfer.notes,
+            transferred_at: transfer.transferred_at,
+            items: itemMap.get(transfer.id) ?? [],
+          }
+          setTransferSummaries(previous => ({ ...previous, ...summaries }))
+        }
+      }
     }
     setLoading(false)
     setLoadingMore(false)
@@ -113,10 +167,16 @@ export default function AuditHistory({ business, userId }: { business: Business;
       if (!needle) return true
       return [
         row.actor_name, row.actor_user_id, row.actor_role, row.entity_id, row.entity_table,
-        row.location_name, ...(row.changed_fields ?? []),
+        row.location_name,
+        ...(row.entity_table === 'stock_transfers' && row.entity_id
+          ? [transferSummaries[row.entity_id]?.transfer_number, transferSummaries[row.entity_id]?.source_name,
+             transferSummaries[row.entity_id]?.destination_name,
+             ...(transferSummaries[row.entity_id]?.items ?? []).flatMap(item => [item.name, item.sku])]
+          : []),
+        ...(row.changed_fields ?? []),
       ].some(value => String(value ?? '').toLowerCase().includes(needle))
     })
-  }, [rows, query, action, entity, dateFrom, dateTo])
+  }, [rows, query, action, entity, dateFrom, dateTo, transferSummaries])
 
   const counts = useMemo(() => ({
     total: rows.length,
@@ -150,6 +210,21 @@ export default function AuditHistory({ business, userId }: { business: Business;
       return new Date(value).toLocaleString()
     }
   }
+
+  const transferRows = rows.filter(row => row.entity_table === 'stock_transfers' && row.action === 'INSERT')
+  const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
+  const transferChildren = new Set(['stock_transfer_items','location_inventory_movements','location_inventory_stock','inventory_stock','inventory_movements'])
+  const visibleFiltered = filtered.filter(row => {
+    if (row.entity_table === 'stock_transfers') return true
+    if (row.request_id && transferRequestIds.has(row.request_id)) return false
+    if (transferChildren.has(row.entity_table)) {
+      const matchingTransfer = transferRows.find(transfer =>
+        transfer.actor_user_id === row.actor_user_id &&
+        Math.abs(new Date(transfer.created_at).getTime() - new Date(row.created_at).getTime()) <= 3000)
+      if (matchingTransfer) return false
+    }
+    return true
+  })
 
   return (
     <section className="audit-page">
@@ -196,11 +271,11 @@ export default function AuditHistory({ business, userId }: { business: Business;
 
       {loading ? (
         <div className="audit-empty"><Activity size={24} /><strong>Loading activity history…</strong></div>
-      ) : !error && ['owner','admin','manager','accountant'].includes(role) && filtered.length === 0 ? (
+      ) : !error && ['owner','admin','manager','accountant'].includes(role) && visibleFiltered.length === 0 ? (
         <div className="audit-empty"><Clock3 size={25} /><strong>{rows.length ? 'No matching activity' : 'No activity recorded yet'}</strong><p>{rows.length ? 'Try changing or clearing your filters.' : 'Important business changes will appear here automatically.'}</p></div>
       ) : ['owner','admin','manager','accountant'].includes(role) ? (
         <div className="audit-timeline">
-          {filtered.map(row => {
+          {visibleFiltered.map(row => {
             const label = entityLabels[row.entity_table] ?? titleCase(row.entity_table)
             const expanded = expandedId === row.id
             return (
@@ -211,7 +286,17 @@ export default function AuditHistory({ business, userId }: { business: Business;
                     <span className={'audit-action ' + row.action.toLowerCase()}>{row.action === 'INSERT' ? 'Created' : row.action === 'UPDATE' ? 'Updated' : 'Deleted'}</span>
                     <time>{dateFormatter(row.created_at)}</time>
                   </div>
-                  <h3>{label}</h3>
+                  <h3>{row.entity_table === 'stock_transfers' ? 'Stock transferred' : label}</h3>
+                  {row.entity_table === 'stock_transfers' && row.entity_id && transferSummaries[row.entity_id] ? (
+                    <div className="audit-transfer-summary">
+                      <p><strong>Transfer {transferSummaries[row.entity_id].transfer_number}</strong> · {titleCase(transferSummaries[row.entity_id].status)}</p>
+                      <p><strong>From:</strong> {transferSummaries[row.entity_id].source_name} <span aria-hidden="true">→</span> <strong>To:</strong> {transferSummaries[row.entity_id].destination_name}</p>
+                      {transferSummaries[row.entity_id].items.map((item, index) => (
+                        <p key={index}><strong>{item.name}</strong>{item.sku ? ' · ' + item.sku : ''} — {item.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })}</p>
+                      ))}
+                      {transferSummaries[row.entity_id].notes && <p>Note: {transferSummaries[row.entity_id].notes}</p>}
+                    </div>
+                  ) : null}
                   <p className="audit-event-summary">
                     <strong>{row.actor_name || (row.actor_type === 'system' ? 'System process' : 'Team member')}</strong>
                     {row.actor_role ? ' · ' + titleCase(row.actor_role) : ''}

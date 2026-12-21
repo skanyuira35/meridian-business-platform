@@ -244,7 +244,12 @@ export default function Inventory({
       return
     }
 
-    setProducts((productsResult.data ?? []) as Product[])
+    setProducts(
+      ((productsResult.data ?? []) as unknown as Array<{ catalog_items: Product | Product[] | null }>).flatMap((row) => {
+        if (!row.catalog_items) return []
+        return Array.isArray(row.catalog_items) ? row.catalog_items : [row.catalog_items]
+      }),
+    )
     setStocks((stockResult.data ?? []) as Stock[])
     setMovements((movementsResult.data ?? []) as Movement[])
     setRole(roleResult.data?.role ?? '')

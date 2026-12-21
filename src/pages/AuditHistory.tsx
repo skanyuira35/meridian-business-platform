@@ -1,0 +1,237 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, Download, RefreshCw, Search, ShieldCheck, Clock3, MapPin, ChevronDown } from 'lucide-react'
+import { supabase } from '../lib/Supabase'
+import '../audit.css'
+
+interface Business { id: string; name: string; timezone: string }
+interface ActivityRow {
+  id: string
+  business_id: string
+  location_id: string | null
+  location_name: string | null
+  actor_user_id: string | null
+  actor_name: string | null
+  actor_role: string | null
+  actor_type: 'user' | 'system'
+  action: 'INSERT' | 'UPDATE' | 'DELETE'
+  entity_table: string
+  entity_id: string | null
+  changed_fields: string[]
+  old_values: Record<string, unknown> | null
+  new_values: Record<string, unknown> | null
+  created_at: string
+}
+const PAGE_SIZE = 100
+const entityLabels: Record<string, string> = {
+  businesses: 'Business profile', business_locations: 'Location', business_memberships: 'Team access',
+  business_invitations: 'Team invitation', business_ownership_history: 'Ownership transfer',
+  business_contacts: 'Customer or supplier', catalog_categories: 'Catalogue category', catalog_items: 'Product or service',
+  inventory_stock: 'Inventory balance', inventory_movements: 'Inventory movement',
+  location_inventory_stock: 'Location stock', location_inventory_movements: 'Location stock movement',
+  purchase_plans: 'Purchase plan', purchase_plan_items: 'Purchase plan item', purchase_orders: 'Purchase order',
+  purchase_order_items: 'Purchase order item', purchase_receipts: 'Purchase receipt', purchase_receipt_items: 'Received item',
+  sales: 'Sale', sale_items: 'Sale item', sale_payments: 'Sale payment', business_expenses: 'Expense',
+  cash_accounts: 'Cash account', cash_transactions: 'Cash transaction', supplier_invoices: 'Supplier invoice',
+  supplier_invoice_payments: 'Supplier payment', stock_transfers: 'Stock transfer', stock_transfer_items: 'Transferred item',
+}
+const titleCase = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
+const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"'
+
+export default function AuditHistory({ business, userId }: { business: Business; userId: string }) {
+  const [rows, setRows] = useState<ActivityRow[]>([])
+  const [role, setRole] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState('')
+  const [accessChecked, setAccessChecked] = useState(false)
+  const [query, setQuery] = useState('')
+  const [action, setAction] = useState('all')
+  const [entity, setEntity] = useState('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+
+  const load = useCallback(async (reset = true) => {
+    if (!supabase || !business.id || !userId) {
+      setError('Activity history is unavailable because the workspace connection is not ready.')
+      setLoading(false)
+      return
+    }
+    if (reset) setLoading(true)
+    else setLoadingMore(true)
+    setError('')
+    const membership = await supabase.from('business_memberships').select('role')
+      .eq('business_id', business.id).eq('user_id', userId).maybeSingle()
+    if (membership.error || !membership.data) {
+      setRole('')
+      setAccessChecked(true)
+      setRows([])
+      setError(membership.error?.message || 'Your business membership could not be verified.')
+      setLoading(false)
+      setLoadingMore(false)
+      return
+    }
+    const currentRole = String(membership.data.role)
+    setRole(currentRole)
+    setAccessChecked(true)
+    if (!['owner', 'admin', 'manager', 'accountant'].includes(currentRole)) {
+      setRows([])
+      setError('')
+      setLoading(false)
+      setLoadingMore(false)
+      return
+    }
+    const from = reset ? 0 : rows.length
+    const { data, error: queryError } = await supabase.from('business_activity_logs').select('*')
+      .eq('business_id', business.id).order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1)
+    if (queryError) {
+      setError(queryError.message)
+      if (reset) setRows([])
+    } else {
+      const next = (data ?? []) as ActivityRow[]
+      setRows(current => reset ? next : [...current, ...next])
+      setHasMore(next.length === PAGE_SIZE)
+    }
+    setLoading(false)
+    setLoadingMore(false)
+  }, [business.id, userId, rows.length])
+
+  useEffect(() => { void load(true) }, [load])
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return rows.filter(row => {
+      if (action !== 'all' && row.action !== action) return false
+      if (entity !== 'all' && row.entity_table !== entity) return false
+      const date = row.created_at.slice(0, 10)
+      if (dateFrom && date < dateFrom) return false
+      if (dateTo && date > dateTo) return false
+      if (!needle) return true
+      return [
+        row.actor_name, row.actor_user_id, row.actor_role, row.entity_id, row.entity_table,
+        row.location_name, ...(row.changed_fields ?? []),
+      ].some(value => String(value ?? '').toLowerCase().includes(needle))
+    })
+  }, [rows, query, action, entity, dateFrom, dateTo])
+
+  const counts = useMemo(() => ({
+    total: rows.length,
+    created: rows.filter(row => row.action === 'INSERT').length,
+    updated: rows.filter(row => row.action === 'UPDATE').length,
+    deleted: rows.filter(row => row.action === 'DELETE').length,
+  }), [rows])
+
+  function exportCsv() {
+    const header = ['Date','Action','Record type','Record ID','Actor','Role','Location','Changed fields']
+    const body = filtered.map(row => [
+      row.created_at, row.action, entityLabels[row.entity_table] ?? titleCase(row.entity_table),
+      row.entity_id, row.actor_name ?? row.actor_user_id ?? row.actor_type, row.actor_role,
+      row.location_name, (row.changed_fields ?? []).join('; '),
+    ])
+    const csv = [header, ...body].map(line => line.map(csvCell).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'skm-activity-history-' + business.id.slice(0, 8) + '.csv'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  const dateFormatter = (value: string) => {
+    try {
+      return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: business.timezone }).format(new Date(value))
+    } catch {
+      return new Date(value).toLocaleString()
+    }
+  }
+
+  return (
+    <section className="audit-page">
+      <div className="audit-heading">
+        <div>
+          <p className="eyebrow">BUSINESS CONTROL & ACCOUNTABILITY</p>
+          <h1>Activity history</h1>
+          <p className="page-subtitle">A reliable record of important changes made across {business.name}.</p>
+        </div>
+        <div className="audit-heading-actions">
+          <button className="audit-button secondary" type="button" onClick={() => void load(true)} disabled={loading}>
+            <RefreshCw size={15} className={loading ? 'audit-spin' : ''} /> Refresh
+          </button>
+          <button className="audit-button primary" type="button" onClick={exportCsv} disabled={!filtered.length}>
+            <Download size={15} /> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="audit-trust-note">
+        <ShieldCheck size={18} />
+        <span>Audit records are generated by the database, stored with the original transaction, and cannot be edited or deleted through the application.</span>
+      </div>
+
+      <div className="audit-stats">
+        <article><span>Loaded events</span><strong>{counts.total}</strong><small>Most recent records</small></article>
+        <article><span>Created</span><strong>{counts.created}</strong><small>New records</small></article>
+        <article><span>Updated</span><strong>{counts.updated}</strong><small>Changed records</small></article>
+        <article><span>Deleted</span><strong>{counts.deleted}</strong><small>Removed records</small></article>
+      </div>
+
+      <div className="audit-filters">
+        <label className="audit-search"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search people, records or changed fields" /></label>
+        <label><span>Action</span><select value={action} onChange={event => setAction(event.target.value)}><option value="all">All actions</option><option value="INSERT">Created</option><option value="UPDATE">Updated</option><option value="DELETE">Deleted</option></select></label>
+        <label><span>Record type</span><select value={entity} onChange={event => setEntity(event.target.value)}><option value="all">All record types</option>{Object.entries(entityLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label><span>From</span><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} /></label>
+        <label><span>To</span><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} /></label>
+      </div>
+
+      {error && <div className="audit-error">{error}</div>}
+      {accessChecked && role && !['owner','admin','manager','accountant'].includes(role) && (
+        <div className="audit-access-denied"><ShieldCheck size={20} /><div><strong>Restricted activity history</strong><p>Only business owners, admins, managers and accountants can review this history.</p></div></div>
+      )}
+
+      {loading ? (
+        <div className="audit-empty"><Activity size={24} /><strong>Loading activity history…</strong></div>
+      ) : !error && ['owner','admin','manager','accountant'].includes(role) && filtered.length === 0 ? (
+        <div className="audit-empty"><Clock3 size={25} /><strong>{rows.length ? 'No matching activity' : 'No activity recorded yet'}</strong><p>{rows.length ? 'Try changing or clearing your filters.' : 'Important business changes will appear here automatically.'}</p></div>
+      ) : ['owner','admin','manager','accountant'].includes(role) ? (
+        <div className="audit-timeline">
+          {filtered.map(row => {
+            const label = entityLabels[row.entity_table] ?? titleCase(row.entity_table)
+            const expanded = expandedId === row.id
+            return (
+              <article className="audit-event" key={row.id}>
+                <div className={'audit-event-marker ' + row.action.toLowerCase()}><Activity size={16} /></div>
+                <div className="audit-event-card">
+                  <div className="audit-event-top">
+                    <span className={'audit-action ' + row.action.toLowerCase()}>{row.action === 'INSERT' ? 'Created' : row.action === 'UPDATE' ? 'Updated' : 'Deleted'}</span>
+                    <time>{dateFormatter(row.created_at)}</time>
+                  </div>
+                  <h3>{label}</h3>
+                  <p className="audit-event-summary">
+                    <strong>{row.actor_name || (row.actor_type === 'system' ? 'System process' : 'Team member')}</strong>
+                    {row.actor_role ? ' · ' + titleCase(row.actor_role) : ''}
+                    {row.entity_id ? ' · Record ' + row.entity_id.slice(0, 8) : ''}
+                  </p>
+                  {row.location_name && <span className="audit-location"><MapPin size={13} /> {row.location_name}</span>}
+                  {row.changed_fields?.length > 0 && <div className="audit-fields">{row.changed_fields.slice(0, 6).map(field => <span key={field}>{titleCase(field)}</span>)}{row.changed_fields.length > 6 && <span>+{row.changed_fields.length - 6} more</span>}</div>}
+                  <button className="audit-details-toggle" type="button" onClick={() => setExpandedId(expanded ? null : row.id)}>
+                    {expanded ? 'Hide record details' : 'View record details'} <ChevronDown size={15} className={expanded ? 'rotated' : ''} />
+                  </button>
+                  {expanded && <div className="audit-detail-grid">
+                    <div><strong>Before</strong><pre>{row.old_values ? JSON.stringify(row.old_values, null, 2) : 'No previous record'}</pre></div>
+                    <div><strong>After</strong><pre>{row.new_values ? JSON.stringify(row.new_values, null, 2) : 'Record deleted'}</pre></div>
+                  </div>}
+                </div>
+              </article>
+            )
+          })}
+          {hasMore && !query && action === 'all' && entity === 'all' && !dateFrom && !dateTo && (
+            <button className="audit-load-more" type="button" onClick={() => void load(false)} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load older activity'}</button>
+          )}
+        </div>
+      ) : null}
+    </section>
+  )
+}

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import {
   BarChart3,
   ArrowLeftRight,
+  Activity,
   BookOpen,
   Banknote,
   Boxes,
@@ -38,6 +39,7 @@ const links = [
   { to: '/locations', label: 'Locations', icon: MapPin },
   { to: '/stock-transfers', label: 'Stock Transfers', icon: ArrowLeftRight },
   { to: '/team', label: 'Team', icon: Users },
+  { to: '/activity-history', label: 'Activity history', icon: Activity },
   { to: '/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/settings/help', label: 'Help & User Guide', icon: BookOpen },

@@ -182,13 +182,12 @@ export default function AuditHistory({ business, userId }: { business: Business;
   const transferRequestIds = new Set(transferRows.map(row => row.request_id).filter((value): value is string => Boolean(value)))
   const transferChildren = new Set(['stock_transfer_items','location_inventory_movements','location_inventory_stock','inventory_stock','inventory_movements'])
   const isTransferChild = (row: ActivityRow) => {
-    if (row.entity_table === 'stock_transfers') return true
-    if (row.request_id && transferRequestIds.has(row.request_id)) return false
+    if (row.entity_table === 'stock_transfers') return false
+    if (row.request_id && transferRequestIds.has(row.request_id)) return true
     if (transferChildren.has(row.entity_table)) {
-      const matchingTransfer = transferRows.find(transfer =>
+      return transferRows.some(transfer =>
         transfer.actor_user_id === row.actor_user_id &&
         Math.abs(new Date(transfer.created_at).getTime() - new Date(row.created_at).getTime()) <= 3000)
-      if (matchingTransfer) return false
     }
     return false
   }

@@ -21,6 +21,9 @@ begin
   if has_function_privilege('authenticated','private.capture_business_activity()','EXECUTE') then
     raise exception 'Authenticated users must not execute the internal capture trigger function';
   end if;
+  if exists(select 1 from pg_constraint where conrelid='public.business_activity_logs'::regclass and conname in ('business_activity_logs_location_id_fkey','business_activity_logs_actor_user_id_fkey')) then
+    raise exception 'Audit history must retain snapshot references without cascading foreign-key updates';
+  end if;
   if not exists(select 1 from pg_policy where polrelid='public.business_activity_logs'::regclass and polname='business_activity_logs_read_authorized_roles') then
     raise exception 'MA5 business-role read policy is missing';
   end if;

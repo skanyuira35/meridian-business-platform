@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
   Boxes,
@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useBusinessLocation } from '../contexts/LocationContext'
 import { supabase } from '../lib/Supabase'
 
 interface Business {
@@ -127,7 +128,9 @@ export default function Catalogue({
   business: Business
 }) {
   const { user } = useAuth()
+  const { selectedLocationId } = useBusinessLocation()
 
+  const loadRequestRef = useRef(0)
   const [items, setItems] = useState<CatalogueItem[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [role, setRole] = useState('')
@@ -163,8 +166,9 @@ export default function Catalogue({
   )
 
   async function loadData() {
-    if (!supabase || !user) {
-      setError('Your Supabase connection is unavailable.')
+    const requestId = ++loadRequestRef.current
+    if (!supabase || !user || !selectedLocationId) {
+      setError(!supabase ? 'Your Supabase connection is unavailable.' : !selectedLocationId ? 'Choose an active location to load its catalogue.' : 'Sign in to continue.')
       setLoading(false)
       return
     }
@@ -175,16 +179,16 @@ export default function Catalogue({
     const [itemsResult, categoriesResult, roleResult] =
       await Promise.all([
         supabase
-          .from('catalog_items')
-          .select('*')
+          .from('location_catalog_items')
+          .select('catalog_items(*)')
           .eq('business_id', business.id)
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
-          .from('catalog_categories')
-          .select('*')
+          .from('location_catalog_categories')
+          .select('catalog_categories(*)')
           .eq('business_id', business.id)
-          .order('name'),
+          .eq('location_id', selectedLocationId),
 
         supabase
           .from('business_memberships')
@@ -193,6 +197,8 @@ export default function Catalogue({
           .eq('user_id', user.id)
           .maybeSingle(),
       ])
+
+    if (requestId !== loadRequestRef.current) return
 
     if (itemsResult.error || categoriesResult.error) {
       setError(
@@ -204,8 +210,8 @@ export default function Catalogue({
       return
     }
 
-    setItems((itemsResult.data ?? []) as CatalogueItem[])
-    setCategories((categoriesResult.data ?? []) as Category[])
+    setItems((itemsResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as CatalogueItem] : []))
+    setCategories((categoriesResult.data ?? []).flatMap((row: any) => row.catalog_categories ? [row.catalog_categories as Category] : []))
     setRole(roleResult.data?.role ?? '')
 
     setLoading(false)
@@ -215,7 +221,7 @@ export default function Catalogue({
     void loadData()
     // Reload when the active business or signed-in user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visibleItems = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -349,6 +355,18 @@ export default function Catalogue({
       return
     }
 
+    const savedItemId = (result.data as CatalogueItem | null)?.id
+    if (!editingItem && savedItemId) {
+      const { error: locationLinkError } = await supabase
+        .from('location_catalog_items')
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_item_id: savedItemId })
+      if (locationLinkError) {
+        setError('Item saved, but location assignment failed: ' + locationLinkError.message)
+        setSaving(false)
+        return
+      }
+    }
+
     setItemDialog(false)
     setNotice(
       editingItem
@@ -456,11 +474,25 @@ export default function Catalogue({
             business_id: business.id,
             item_type: categoryForm.item_type,
           })
+          .select()
+          .single()
 
     if (result.error) {
       setError(result.error.message)
       setSaving(false)
       return
+    }
+
+    const savedCategoryId = (result.data as Category | null)?.id
+    if (!editingCategory && savedCategoryId) {
+      const { error: locationLinkError } = await supabase
+        .from('location_catalog_categories')
+        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_category_id: savedCategoryId, item_type: categoryForm.item_type })
+      if (locationLinkError) {
+        setError('Category saved, but location assignment failed: ' + locationLinkError.message)
+        setSaving(false)
+        return
+      }
     }
 
     setCategoryDialog(false)
@@ -529,7 +561,7 @@ export default function Catalogue({
           <h1>Products &amp; Services</h1>
 
           <p className="page-subtitle">
-            Organise what your business sells, its categories and prices.
+            Manage the products, services, categories and prices available at this location.
           </p>
         </div>
 

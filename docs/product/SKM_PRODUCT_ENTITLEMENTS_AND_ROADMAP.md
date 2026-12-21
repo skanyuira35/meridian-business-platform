@@ -711,3 +711,94 @@ Post-apply verification:
 - [ ] Add location-filtered and consolidated reporting.
 
 **Compatibility note:** Until the frontend is switched to location-aware reads and writes, the original inventory screens continue to use the legacy business-wide tables. Those writes are mirrored to the default location. The new transfer RPC operates on the location ledger and keeps the default-location legacy balance synchronized. Non-default location operations will be exposed through the location-aware frontend in the next delivery step.
+
+
+### 15.10 MA3 — location-aware operations and frontend integration (implemented on develop; production rollout pending)
+
+**Status: database migrations applied to the connected Supabase project; frontend changes committed to `develop`; Vercel preview build passed. Authenticated manual testing remains pending.**
+
+Database migrations:
+- `20261220_000002_ma3_location_aware_operations.sql`
+- `20261220_000003_ma3_location_rpc_hardening.sql`
+- `20261220_000004_ma3_preserve_staff_sale_completion.sql`
+- `20261220_000005_ma3_receipt_location_ledger_link.sql`
+- `20261220_000006_ma3_location_management.sql`
+- `20261220_000007_ma3_location_query_indexes.sql`
+- `20261220_000008_ma3_private_location_rpcs.sql`
+- `20261220_000009_ma3_location_reactivation_capacity.sql`
+
+Database changes:
+- Added a location-aware inventory movement RPC for opening stock, receipts, issues and adjustments, with per-location balance locks, average-cost handling and append-only movements.
+- Replaced sale completion's stock deduction path: completed sales now validate and deduct stock from the sale's recorded location, append a location movement and retain the legacy default-location balance mirror.
+- Added a controlled draft-sale location assignment RPC. The frontend assigns new and edited drafts to the active location before completion.
+- Added location-aware purchase-order receiving. A receipt now increases stock at its selected location and records the location on the receipt.
+- Added `purchase_receipt_items.location_inventory_movement_id` while preserving the nullable legacy movement reference. This avoids falsely linking a non-default-location receipt to a business-wide legacy movement row.
+- Added location-specific reorder levels and secure location update/deactivation/reactivation operations. The default location cannot be deactivated; a location with non-zero stock or draft sales cannot be deactivated; reactivation re-checks the plan's hard location capacity.
+- Kept the public location mutation APIs as invoker wrappers over private SECURITY DEFINER functions with explicit authenticated grants and authorization checks.
+- Added indexes for location-scoped sales, receipts, transfer history and movement relationships.
+- Existing plan prices, plan limits and subscription records were not changed.
+
+Frontend changes committed to `develop`:
+- Added a shared active-location context with per-user/per-business persistence and a visible location selector.
+- Added location creation, editing, safe deactivation and reactivation UI with plan-capacity display.
+- Inventory now reads balances and movement history from the selected location and writes movements/reorder levels through location-aware RPCs.
+- Sales drafts are assigned to the active location; sales lists and printed receipts show the location. Sale completion is location-aware in the database.
+- Purchase receiving uses the active location; purchase-order history shows the locations where receipts were recorded.
+- Added a stock-transfer screen with source/destination selection, product/quantity validation, transfer history and paired ledger records.
+- Reports now support both selected-location and all-locations views for sales and stock valuation. Purchase orders and operating expenses remain business-wide and are labelled as such.
+
+Rollback-only database verification:
+- [x] Create and assign a sale draft to a temporary non-default location, complete it, and verify the location balance is deducted by the sale quantity.
+- [x] Verify sale completion appends an `issued` location movement.
+- [x] Seed stock at a temporary source location, transfer to a second location, and verify source/destination balances and exactly two linked transfer movements.
+- [x] Create, submit, approve and receive a temporary purchase order into a non-default location; verify receipt location, location stock, and movement linkage.
+- [x] All temporary records were rolled back; no test locations, orders, receipts, sales or stock movements were retained.
+- [x] Security Advisor no longer flags the new location creation, transfer or sale-location update APIs as public SECURITY DEFINER functions.
+- [x] The remaining RLS-without-policy finding is the existing RPC-only `business_invitations` design; no broad table policy was added.
+- [x] Vercel preview build passed on commit `a4cc81d08d4139797c85b742f327e3dda77c86f0` (`sena-krest-maven-git-develop-meridian-e81c.vercel.app`).
+- [ ] Inspect the deployed UI and complete authenticated manual testing.
+- [ ] Manually test location creation on a plan with capacity for multiple locations, stock adjustment, transfers, sale completion and purchase receiving.
+- [ ] Verify default-location legacy stock mirror against real authenticated workflows.
+- [ ] Add automated browser and database regression tests for multi-location operations.
+- [ ] Review the remaining pre-existing Auth leaked-password protection advisory and older SECURITY DEFINER RPC advisories.
+- [ ] Promote the tested `develop` branch to production only after preview acceptance.
+
+**Important compatibility note:** The legacy inventory tables remain synchronized with the default location for existing workflows. The location-aware sales and purchase-receiving paths now operate against the location ledger. Production application code has not been promoted from `develop`; the connected database migrations are already applied, so the frontend preview and manual verification are required before production promotion.
+
+
+### 15.11 MA4 — location-specific product and service catalogues (implemented on develop; preview verification pending)
+
+**Status: database migrations applied; frontend changes committed to `develop`; authenticated manual testing pending.**
+
+Migrations:
+- `20261220_000010_ma4_location_catalogues.sql`
+- `20261220_000011_ma4_location_catalogue_purchase_receiving.sql` (migration history entry name; replaces the location-aware receiving RPC)
+- `20261220_000012_ma4_location_catalogue_category_sync.sql` (migration history entry name; synchronizes category membership when an item is registered at a location)
+
+Changes:
+- Added location membership tables for catalogue products/services and categories.
+- Existing catalogue entries were backfilled into each business's default location; no existing catalogue, sales, purchase or inventory records were deleted or rewritten.
+- Products & Services now loads only the entries assigned to the active location. New products/services and categories are assigned to the active location.
+- Sales, purchase planning, purchase-order product selection and Inventory now read the active location's catalogue.
+- Stock transfers automatically register the transferred product in the destination location catalogue while preserving the existing source-stock validation and paired movement ledger.
+- Purchase receiving automatically registers received products in the receiving location catalogue.
+- Category membership is synchronized automatically when a product is registered at a location.
+- Existing business-scoped catalogue item identities and historical foreign keys are preserved. The same transferred product retains its catalogue identity across locations; separately created products can exist only at the locations where they are registered.
+
+Verification:
+- [x] Applied location catalogue schema and RLS migration.
+- [x] Backfilled existing products/services and categories to default locations.
+- [x] Applied transfer RPC update with destination catalogue registration.
+- [x] Applied purchase receiving update with receiving-location catalogue registration.
+- [x] Applied category membership synchronization trigger.
+- [ ] Verify preview build and authenticated UI location switching.
+- [ ] Test creating different products/services/categories in two locations.
+- [ ] Test a transfer to a destination where the product was not previously registered, then confirm it appears there with the transferred stock.
+- [ ] Test purchase receiving into a location that does not yet list the product.
+- [ ] Verify sales and purchase product selectors show only the active location catalogue.
+- [ ] Promote to production only after preview acceptance.
+
+- `20261220_000013_ma4_backfill_existing_location_catalogues.sql` backfills products already present in non-default location stock/movement history so existing branches do not lose catalogue visibility.
+- [x] Rollback-only transfer test: a product absent from the destination catalogue was registered there by the transfer RPC and its destination stock balance increased; the transaction was rolled back, leaving live data unchanged.
+- [x] Existing test-business stock and movement records are now represented in their respective location catalogues.
+- [ ] Vercel preview build remains unverified: the last preview build exposed a TypeScript insert-result typing issue, which was corrected afterward; Vercel's deployment API then returned its free daily deployment limit (retry after 24 hours). No production deployment was made.

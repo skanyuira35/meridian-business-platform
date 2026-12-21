@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/Supabase'
+import { useBusinessLocation } from '../contexts/LocationContext'
 import PurchaseReceivingDialog from '../components/PurchaseReceivingDialog'
 interface Business {
   id: string
@@ -59,6 +60,8 @@ interface PurchaseOrder {
   notes: string | null
   created_at: string
 }
+
+interface Receipt { id: string; purchase_order_id: string; location_id: string; receipt_number: string; received_at: string }
 
 interface OrderItem {
   id: string
@@ -178,12 +181,14 @@ export default function PurchaseOrders({
   business: Business
 }) {
   const { user } = useAuth()
+  const { allLocations, selectedLocationId } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [approvedPlans, setApprovedPlans] = useState<ApprovedPlan[]>([])
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [orderItems, setOrderItems] = useState<OrderItem[]>([])
+  const [receipts, setReceipts] = useState<Receipt[]>([])
   const [role, setRole] = useState('')
 
   const [loading, setLoading] = useState(true)
@@ -228,15 +233,14 @@ export default function PurchaseOrders({
       plansResult,
       ordersResult,
       itemsResult,
+      receiptsResult,
       roleResult,
     ] = await Promise.all([
       supabase
-        .from('catalog_items')
-        .select('id, name, sku, unit_label')
+        .from('location_catalog_items')
+        .select('catalog_items(id, name, sku, unit_label)')
         .eq('business_id', business.id)
-        .eq('item_type', 'product')
-        .eq('is_active', true)
-        .order('name'),
+        .eq('location_id', selectedLocationId),
 
       supabase
         .from('business_contacts')
@@ -265,6 +269,12 @@ export default function PurchaseOrders({
         .eq('business_id', business.id),
 
       supabase
+        .from('purchase_receipts')
+        .select('id,purchase_order_id,location_id,receipt_number,received_at')
+        .eq('business_id', business.id)
+        .order('received_at', { ascending: false }),
+
+      supabase
         .from('business_memberships')
         .select('role')
         .eq('business_id', business.id)
@@ -277,7 +287,8 @@ export default function PurchaseOrders({
       suppliersResult.error ??
       plansResult.error ??
       ordersResult.error ??
-      itemsResult.error
+      itemsResult.error ??
+      receiptsResult.error
 
     if (firstError) {
       setError(firstError.message)
@@ -285,11 +296,12 @@ export default function PurchaseOrders({
       return
     }
 
-    setProducts((productsResult.data ?? []) as Product[])
+    setProducts((productsResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as Product] : []))
     setSuppliers((suppliersResult.data ?? []) as Supplier[])
     setApprovedPlans((plansResult.data ?? []) as ApprovedPlan[])
     setOrders((ordersResult.data ?? []) as PurchaseOrder[])
     setOrderItems((itemsResult.data ?? []) as OrderItem[])
+    setReceipts((receiptsResult.data ?? []) as Receipt[])
     setRole(roleResult.data?.role ?? '')
 
     setLoading(false)
@@ -298,7 +310,7 @@ export default function PurchaseOrders({
   useEffect(() => {
     void loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -681,6 +693,7 @@ export default function PurchaseOrders({
                 <th>Order date</th>
                 <th>Expected delivery</th>
                 <th>Total</th>
+                <th>Received at</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -689,7 +702,7 @@ export default function PurchaseOrders({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="catalogue-empty">
                       Loading purchase orders…
                     </div>
@@ -697,7 +710,7 @@ export default function PurchaseOrders({
                 </tr>
               ) : visibleOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="catalogue-empty">
                       <span className="catalogue-empty-icon">
                         <ClipboardList size={25} />
@@ -724,6 +737,10 @@ export default function PurchaseOrders({
                   const items = orderItems.filter(
                     (item) => item.purchase_order_id === order.id,
                   )
+                  const receiptLocations = Array.from(new Set(
+                    receipts.filter(receipt => receipt.purchase_order_id === order.id)
+                      .map(receipt => allLocations.find(location => location.id === receipt.location_id)?.name ?? 'Inactive location')
+                  ))
 
                   return (
                     <tr key={order.id}>
@@ -758,6 +775,8 @@ export default function PurchaseOrders({
                           )}
                         </strong>
                       </td>
+
+                      <td>{receiptLocations.length ? receiptLocations.join(', ') : 'Not received'}</td>
 
                       <td>
                         <span

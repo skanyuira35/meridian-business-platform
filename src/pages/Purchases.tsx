@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useBusinessLocation } from '../contexts/LocationContext'
 import { supabase } from '../lib/Supabase'
 
 interface Business {
@@ -124,6 +125,7 @@ export default function Purchases({
   business: Business
 }) {
   const { user } = useAuth()
+  const { selectedLocationId } = useBusinessLocation()
 
   const [products, setProducts] = useState<Product[]>([])
   const [plans, setPlans] = useState<PurchasePlan[]>([])
@@ -173,12 +175,10 @@ export default function Purchases({
       roleResult,
     ] = await Promise.all([
       supabase
-        .from('catalog_items')
-        .select('id, name, sku, unit_label, is_active, item_type')
+        .from('location_catalog_items')
+        .select('catalog_items(id, name, sku, unit_label, is_active, item_type)')
         .eq('business_id', business.id)
-        .eq('item_type', 'product')
-        .eq('is_active', true)
-        .order('name'),
+        .eq('location_id', selectedLocationId),
 
       supabase
         .from('purchase_plans')
@@ -211,7 +211,7 @@ export default function Purchases({
       return
     }
 
-    setProducts((productsResult.data ?? []) as Product[])
+    setProducts((productsResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as Product] : []))
     setPlans((plansResult.data ?? []) as PurchasePlan[])
     setPlanItems((itemsResult.data ?? []) as PurchasePlanItem[])
     setRole(roleResult.data?.role ?? '')
@@ -221,7 +221,7 @@ export default function Purchases({
   useEffect(() => {
     void loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id])
+  }, [business.id, user?.id, selectedLocationId])
 
   const visiblePlans = useMemo(() => {
     const search = query.trim().toLowerCase()

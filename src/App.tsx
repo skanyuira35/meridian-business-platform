@@ -34,6 +34,7 @@ import HelpGuide from './pages/HelpGuide'
 import SettingsPage from './pages/Settings'
 import Locations from './pages/Locations'
 import StockTransfers from './pages/StockTransfers'
+import AuditHistory from './pages/AuditHistory'
 import { LocationProvider } from './contexts/LocationContext'
 import LocationSwitcher from './components/LocationSwitcher'
 import Auth from './pages/Auth'
@@ -289,6 +290,7 @@ export default function App() {
             <Route path="/" element={<Dashboard business={business} />} />
 
             <Route path="/team" element={business ? <TeamManagement business={business} /> : <Placeholder title="Team Management" description="Invite staff and manage business access." icon={<Users size={25} />} />} />
+            <Route path="/activity-history" element={business ? <AuditHistory business={business} userId={user?.id ?? ''} /> : <Placeholder title="Activity History" description="Review important business changes and team activity." icon={<ReceiptText size={25} />} />} />
 
             <Route path="/subscriptions" element={business ? <Subscriptions /> : <Placeholder title="Subscriptions & Add-ons" description="Manage your SKM plan, capacity and optional features." icon={<CreditCard size={25} />} />} />
 

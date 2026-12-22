@@ -715,7 +715,7 @@ Post-apply verification:
 
 ### 15.10 MA3 — location-aware operations and frontend integration (implemented on develop; production rollout pending)
 
-**Status: database migrations applied to the connected Supabase project; frontend changes committed to `develop`; Vercel preview build passed. Authenticated manual testing remains pending.**
+**Status: implemented, preview accepted by the project owner, merged to `main`, and production deployment READY on 2026-12-21.**
 
 Database migrations:
 - `20261220_000002_ma3_location_aware_operations.sql`
@@ -768,7 +768,7 @@ Rollback-only database verification:
 
 ### 15.11 MA4 — location-specific product and service catalogues (implemented on develop; preview verification pending)
 
-**Status: database migrations applied; frontend changes committed to `develop`; authenticated manual testing pending.**
+**Status: implemented, preview accepted by the project owner, merged to `main`, and production deployment READY on 2026-12-21.**
 
 Migrations:
 - `20261220_000010_ma4_location_catalogues.sql`
@@ -802,3 +802,45 @@ Verification:
 - [x] Rollback-only transfer test: a product absent from the destination catalogue was registered there by the transfer RPC and its destination stock balance increased; the transaction was rolled back, leaving live data unchanged.
 - [x] Existing test-business stock and movement records are now represented in their respective location catalogues.
 - [ ] Vercel preview build remains unverified: the last preview build exposed a TypeScript insert-result typing issue, which was corrected afterward; Vercel's deployment API then returned its free daily deployment limit (retry after 24 hours). No production deployment was made.
+
+
+### 15.12 MA3/MA4 production acceptance — 2026-12-21
+
+- [x] Project owner confirmed the corrected preview functionality was tested and accepted.
+- [x] MA3/MA4 merged through PR #2 into `main` (merge commit `f2208e2ddaa881a0bcab419d00ba74b2a7330d10`).
+- [x] Vercel production deployment reached `READY`; production aliases include `https://sena-krest-maven.vercel.app`.
+- [x] The `develop` branch was recreated from the accepted production baseline for MA5.
+
+### 15.13 MA5 — audit and activity history (in progress on develop)
+
+**Delivery approach:** one cohesive MA5 implementation and one preview acceptance cycle, rather than separate feature releases. Keep all MA5 work on `develop`; do not merge to `main` until the complete preview is accepted.
+
+**Database implementation applied to the connected Supabase project:**
+- Added `public.business_activity_logs`, a business-scoped audit history with actor, role, action, entity, location snapshot, changed fields, before/after JSON, request ID and timestamp.
+- Added database capture triggers to 28 operational tables spanning business/location/team changes, catalogue, inventory and stock movements, purchasing and receiving, sales and payments, expenses, cash transactions, supplier invoices and stock transfers.
+- Audit writes occur in the same database transaction as the underlying operation. Failed or rolled-back operations therefore do not leave false activity records.
+- Captured snapshots redact invitation token hashes and credential-like fields.
+- Added indexes for business/time, entity history and location/time.
+- Enabled RLS and granted authenticated users read-only access. The row policy limits access to owner, admin, manager and accountant roles for that business.
+- Added append-only protection: application roles cannot insert, update or delete audit records; an internal trigger rejects changes/deletions. Actor IDs and location labels are retained as historical snapshots rather than mutable foreign-key references.
+- Added regression checks in `supabase/tests/ma5_activity_history.sql`.
+
+**Frontend implementation committed to `develop`:**
+- Added the Activity history workspace and navigation entry.
+- Added newest-first activity timeline, action and record-type filters, date range, text search, expandable before/after snapshots, refresh, pagination and CSV export.
+- Access is restricted in the UI to owner, admin, manager and accountant roles; database RLS remains the enforcement boundary.
+
+**Verification completed so far:**
+- [x] Applied MA5 database migrations to the connected Supabase project.
+- [x] Confirmed 28 operational audit triggers are installed.
+- [x] Rollback-only UPDATE test captured actor, role and changed field correctly.
+- [x] Rollback-only INSERT and DELETE tests captured both actions correctly.
+- [x] Verified an authorized owner can read their business audit history under RLS.
+- [x] Verified append-only protection and direct-write restrictions using database regression checks.
+- [x] Confirmed the MA5 security checks introduced no new Supabase security-advisor findings; existing Auth leaked-password protection and two earlier public SECURITY DEFINER warnings remain.
+- [ ] Complete the MA5 Vercel preview build and inspect build logs.
+- [ ] Test the Activity history UI with an authorized role and a restricted staff role.
+- [ ] Verify representative sales, stock, transfer, purchase, payment, expense and team changes appear with the expected actor and location.
+- [ ] Complete owner acceptance of the whole MA5 preview before opening/merging the production PR.
+
+**Current MA5 release gate:** database foundation and core frontend are committed; the complete preview build and authenticated UI verification remain before MA5 can be considered complete.

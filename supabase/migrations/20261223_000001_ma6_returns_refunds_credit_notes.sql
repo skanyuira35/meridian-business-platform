@@ -101,7 +101,7 @@ declare
  u uuid:=(select auth.uid()); s public.sales%rowtype; it public.sale_items%rowtype;
  ln jsonb; q numeric(20,4); prev_q numeric(20,4); disp text;
  sub bigint; disc bigint; tax bigint; val bigint; ts bigint:=0; td bigint:=0; tt bigint:=0; tv bigint:=0;
- paid_left bigint; refund bigint:=0; rid uuid; cnid uuid; rno text; cnno text;
+ paid_left bigint; debt_left bigint; settlement_excess bigint; refund bigint:=0; rid uuid; cnid uuid; rno text; cnno text;
  st public.location_inventory_stock%rowtype; after_qty numeric(20,4); uid uuid;
 begin
  if u is null then raise exception 'Authentication is required.'; end if;
@@ -137,12 +137,18 @@ begin
  if tv<=0 then raise exception 'Return value must be greater than zero.'; end if;
  if p_settlement_type='credit_note' and s.customer_contact_id is null then raise exception 'A registered customer is required for a credit note.'; end if;
 
- select greatest(0,s.amount_paid_minor-coalesce(sum(sr.refunded_minor),0)-coalesce(sum(cn.issued_minor),0)) into paid_left
+ select
+  greatest(0,s.amount_paid_minor-coalesce(sum(sr.refunded_minor),0)-coalesce(sum(cn.issued_minor),0)),
+  greatest(0,s.total_minor-s.amount_paid_minor-coalesce(sum(sr.total_minor-sr.refunded_minor-coalesce(cn.issued_minor,0)),0))
+ into paid_left,debt_left
  from public.sales_returns sr left join public.customer_credit_notes cn on cn.business_id=sr.business_id and cn.source_return_id=sr.id
  where sr.business_id=p_business_id and sr.sale_id=p_sale_id and sr.status='completed';
- if p_settlement_type='credit_note' and paid_left=0 then raise exception 'This return offsets an unpaid customer balance. Choose refund settlement to apply the return against the outstanding balance.'; end if;
+ settlement_excess:=greatest(0,tv-least(tv,debt_left));
+ if s.customer_contact_id is null and least(tv,debt_left)>0 then
+  raise exception 'Attach a customer before returning an unpaid portion of this sale so the customer balance can be adjusted.';
+ end if;
  if p_settlement_type='refund' then
-  refund:=least(tv,paid_left);
+  refund:=least(settlement_excess,paid_left);
   if refund>0 and p_cash_account_id is null then raise exception 'Select a cash account for the refund.'; end if;
   if s.customer_contact_id is null and refund<>tv then raise exception 'Attach a customer before returning an unpaid portion of this sale.'; end if;
  end if;
@@ -182,10 +188,10 @@ begin
   end if;
  end loop;
 
- if p_settlement_type='credit_note' then
+ if p_settlement_type='credit_note' and settlement_excess>0 then
   cnno:='CN-'||to_char(clock_timestamp(),'YYYYMMDD')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
   insert into public.customer_credit_notes(business_id,customer_contact_id,source_return_id,credit_note_number,currency_code,issued_minor,remaining_minor,issued_by)
-  values(p_business_id,s.customer_contact_id,rid,cnno,s.currency_code,least(tv,paid_left),least(tv,paid_left),u) returning id into cnid;
+  values(p_business_id,s.customer_contact_id,rid,cnno,s.currency_code,least(settlement_excess,paid_left),least(settlement_excess,paid_left),u) returning id into cnid;
   update public.sales_returns set credit_note_id=cnid where business_id=p_business_id and id=rid;
  elsif refund>0 then
   insert into public.cash_transactions(business_id,cash_account_id,transaction_type,amount_minor,description,reference,transaction_date,notes,created_by,source_type,source_id)

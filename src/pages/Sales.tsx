@@ -63,6 +63,8 @@ interface SaleReturn {
   id: string
   sale_id: string
   total_minor: number | string
+  subtotal_minor: number | string
+  discount_minor: number | string
   refunded_minor: number | string
   credit_note_id: string | null
 }
@@ -280,7 +282,7 @@ export default function Sales({ business }: { business: Business }) {
 
         supabase
           .from('sales_returns')
-          .select('id, sale_id, total_minor, refunded_minor, credit_note_id')
+          .select('id, sale_id, total_minor, subtotal_minor, discount_minor, refunded_minor, credit_note_id')
           .eq('business_id', business.id)
           .eq('status', 'completed'),
       ])
@@ -363,9 +365,9 @@ export default function Sales({ business }: { business: Business }) {
   }
 
   const totalSales = completedSales.reduce(
-    (sum, sale) => sum + Number(sale.total_minor),
+    (sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor),
     0,
-  ) - saleReturns.reduce((sum, item) => sum + Number(item.total_minor), 0)
+  ) - saleReturns.reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0)
 
   const totalOutstanding = completedSales.reduce(
     (sum, sale) => sum + adjustedOutstanding(sale),

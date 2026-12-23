@@ -250,7 +250,7 @@ with events as (
  where s.status='completed' and s.customer_contact_id is not null
  union all
  select r.business_id,r.customer_contact_id,r.id,r.sale_id,'return'::text,r.processed_at,s.sale_number,s.receipt_number,
- ('Return '||r.return_number)::text,0::bigint,r.total_minor::bigint,2
+ ('Return '||r.return_number)::text,0::bigint,(case when r.settlement_type='refund' then r.total_minor-r.refunded_minor else r.total_minor end)::bigint,2
  from public.sales_returns r join public.sales s on s.business_id=r.business_id and s.id=r.sale_id
  where r.status='completed' and r.customer_contact_id is not null
 )

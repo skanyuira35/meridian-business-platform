@@ -26,6 +26,7 @@ import Purchases from './pages/Purchases'
 import PurchaseOrders from './pages/PurchaseOrders'
 import Placeholder from './pages/Placeholder'
 import Sales from './pages/Sales'
+import Returns from './pages/Returns'
 import Reports from './pages/Reports'
 import Expenses from './pages/Expenses'
 import TeamManagement from './pages/TeamManagement'
@@ -429,6 +430,22 @@ export default function App() {
                     title="Sales"
                     description="Record customer purchases and keep sales activity organized."
                     icon={<ShoppingCart size={25} />}
+                  />
+                )
+              }
+            />
+
+
+            <Route
+              path="/returns"
+              element={
+                business ? (
+                  <Returns business={business} />
+                ) : (
+                  <Placeholder
+                    title="Returns, Refunds & Credit Notes"
+                    description="Process returned sales, refunds and customer credit."
+                    icon={<ReceiptText size={25} />}
                   />
                 )
               }

@@ -34,6 +34,10 @@ interface Expense {
   amount_minor: number | string
 }
 
+interface DashboardReturn {
+  total_minor: number | string
+}
+
 interface StockRow {
   quantity_on_hand: number | string
 }
@@ -84,6 +88,8 @@ function formatSaleDate(value: string, timezone: string) {
 
 export default function Dashboard({ business }: { business?: Business | null }) {
   const [todaySales, setTodaySales] = useState<Sale[]>([])
+  const [todayReturns, setTodayReturns] = useState(0)
+  const [todayReturnCount, setTodayReturnCount] = useState(0)
   const [recentSales, setRecentSales] = useState<Sale[]>([])
   const [monthlyExpenses, setMonthlyExpenses] = useState(0)
   const [stockRows, setStockRows] = useState<StockRow[]>([])
@@ -106,7 +112,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     const tomorrow = addDays(today, 1)
     const monthStart = today.slice(0, 7) + '-01'
 
-    const [todayResult, recentResult, expensesResult, stockResult] = await Promise.all([
+    const [todayResult, recentResult, expensesResult, stockResult, returnsResult] = await Promise.all([
       supabase
         .from('sales')
         .select('id, sale_number, sale_date, total_minor, status')
@@ -134,18 +140,30 @@ export default function Dashboard({ business }: { business?: Business | null }) 
         .from('inventory_stock')
         .select('quantity_on_hand')
         .eq('business_id', business.id),
+
+      supabase
+        .from('sales_returns')
+        .select('total_minor')
+        .eq('business_id', business.id)
+        .eq('status', 'completed')
+        .gte('processed_at', today + 'T00:00:00')
+        .lt('processed_at', tomorrow + 'T00:00:00'),
     ])
 
     const firstError =
       todayResult.error ||
       recentResult.error ||
       expensesResult.error ||
-      stockResult.error
+      stockResult.error ||
+      returnsResult.error
 
     if (firstError) {
       setError(firstError.message)
     } else {
       setTodaySales((todayResult.data ?? []) as Sale[])
+      const todayReturnRows = (returnsResult.data ?? []) as DashboardReturn[]
+      setTodayReturns(todayReturnRows.reduce((sum, item) => sum + Number(item.total_minor), 0))
+      setTodayReturnCount(todayReturnRows.length)
       setRecentSales((recentResult.data ?? []) as Sale[])
       setMonthlyExpenses(
         (expensesResult.data ?? []).reduce(
@@ -163,10 +181,11 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     void loadDashboard()
   }, [loadDashboard])
 
-  const todayRevenue = todaySales.reduce(
+  const todayGrossSales = todaySales.reduce(
     (sum, sale) => sum + Number(sale.total_minor),
     0,
   )
+  const todayRevenue = Math.max(0, todayGrossSales - todayReturns)
   const productsInStock = stockRows.filter(
     item => Number(item.quantity_on_hand) > 0,
   ).length
@@ -207,7 +226,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     )}
 
     <section className="stats-grid dashboard-stats" aria-label="Business summary">
-      <StatCard label="Today's sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : `${todaySales.length} completed sales today`} icon={<CreditCard size={18}/>} tone="blue" />
+      <StatCard label="Today's net sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : todaySales.length + ' sales less ' + todayReturnCount + ' returns today'} icon={<CreditCard size={18}/>} tone="blue" />} tone="blue" />
       <StatCard label="Monthly expenses" value={loading ? 'Loading…' : formatMoney(monthlyExpenses, currency)} note="Recorded this month" icon={<Wallet size={18}/>} tone="amber" />
       <StatCard label="Products in stock" value={loading ? '…' : String(productsInStock)} note={loading ? 'Updating stock' : `${totalUnitsInStock} total units on hand`} icon={<Boxes size={18}/>} tone="blue" />
       <StatCard label="Recent sales" value={loading ? '…' : String(recentSales.length)} note="Latest completed transactions shown below" icon={<ShoppingBag size={18}/>} tone="green" />

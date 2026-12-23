@@ -27,6 +27,8 @@ interface Sale {
   sale_number: string
   sale_date: string
   total_minor: number | string
+  subtotal_minor?: number | string
+  discount_minor?: number | string
   status: string
 }
 
@@ -35,7 +37,8 @@ interface Expense {
 }
 
 interface DashboardReturn {
-  total_minor: number | string
+  subtotal_minor: number | string
+  discount_minor: number | string
 }
 
 interface StockRow {
@@ -115,7 +118,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     const [todayResult, recentResult, expensesResult, stockResult, returnsResult] = await Promise.all([
       supabase
         .from('sales')
-        .select('id, sale_number, sale_date, total_minor, status')
+        .select('id, sale_number, sale_date, total_minor, subtotal_minor, discount_minor, status')
         .eq('business_id', business.id)
         .eq('status', 'completed')
         .gte('sale_date', today + 'T00:00:00')
@@ -143,7 +146,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
 
       supabase
         .from('sales_returns')
-        .select('total_minor')
+        .select('subtotal_minor, discount_minor')
         .eq('business_id', business.id)
         .eq('status', 'completed')
         .gte('processed_at', today + 'T00:00:00')
@@ -162,7 +165,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     } else {
       setTodaySales((todayResult.data ?? []) as Sale[])
       const todayReturnRows = (returnsResult.data ?? []) as DashboardReturn[]
-      setTodayReturns(todayReturnRows.reduce((sum, item) => sum + Number(item.total_minor), 0))
+      setTodayReturns(todayReturnRows.reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0))
       setTodayReturnCount(todayReturnRows.length)
       setRecentSales((recentResult.data ?? []) as Sale[])
       setMonthlyExpenses(
@@ -182,7 +185,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
   }, [loadDashboard])
 
   const todayGrossSales = todaySales.reduce(
-    (sum, sale) => sum + Number(sale.total_minor),
+    (sum, sale) => sum + Number(sale.subtotal_minor ?? sale.total_minor) - Number(sale.discount_minor ?? 0),
     0,
   )
   const todayRevenue = todayGrossSales - todayReturns

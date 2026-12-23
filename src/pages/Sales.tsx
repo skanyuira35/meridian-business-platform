@@ -365,7 +365,7 @@ export default function Sales({ business }: { business: Business }) {
   const totalSales = completedSales.reduce(
     (sum, sale) => sum + Number(sale.total_minor),
     0,
-  )
+  ) - saleReturns.reduce((sum, item) => sum + Number(item.total_minor), 0)
 
   const totalOutstanding = completedSales.reduce(
     (sum, sale) => sum + adjustedOutstanding(sale),
@@ -860,7 +860,7 @@ export default function Sales({ business }: { business: Business }) {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="text-sm text-gray-500 dark:text-gray-400">Sales revenue</div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Sales revenue after returns</div>
           <p className="mt-3 text-xl font-bold">
             {formatMoney(totalSales, business.currency_code)}
           </p>

@@ -185,7 +185,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     (sum, sale) => sum + Number(sale.total_minor),
     0,
   )
-  const todayRevenue = Math.max(0, todayGrossSales - todayReturns)
+  const todayRevenue = todayGrossSales - todayReturns
   const productsInStock = stockRows.filter(
     item => Number(item.quantity_on_hand) > 0,
   ).length

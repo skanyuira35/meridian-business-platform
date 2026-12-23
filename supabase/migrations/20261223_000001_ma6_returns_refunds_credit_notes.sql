@@ -137,8 +137,9 @@ begin
  if tv<=0 then raise exception 'Return value must be greater than zero.'; end if;
  if p_settlement_type='credit_note' and s.customer_contact_id is null then raise exception 'A registered customer is required for a credit note.'; end if;
 
- select greatest(0,s.amount_paid_minor-coalesce(sum(refunded_minor),0)) into paid_left
- from public.sales_returns where business_id=p_business_id and sale_id=p_sale_id and status='completed';
+ select greatest(0,s.amount_paid_minor-coalesce(sum(sr.refunded_minor),0)-coalesce(sum(cn.issued_minor),0)) into paid_left
+ from public.sales_returns sr left join public.customer_credit_notes cn on cn.business_id=sr.business_id and cn.source_return_id=sr.id
+ where sr.business_id=p_business_id and sr.sale_id=p_sale_id and sr.status='completed';
  if p_settlement_type='credit_note' and paid_left=0 then raise exception 'This return offsets an unpaid customer balance. Choose refund settlement to apply the return against the outstanding balance.'; end if;
  if p_settlement_type='refund' then
   refund:=least(tv,paid_left);

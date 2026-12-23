@@ -60,6 +60,31 @@ interface Movement {
   created_by: string
 }
 
+interface InventoryReturn {
+  id: string
+  sale_id: string
+  location_id: string
+  return_number: string
+  settlement_type: 'refund' | 'credit_note'
+  reason: string | null
+  total_minor: string | number
+  refunded_minor: string | number
+  processed_at: string
+  refund_payment_method: string | null
+  refund_reference: string | null
+}
+
+interface InventoryReturnLine {
+  id: string
+  return_id: string
+  item_name_snapshot: string
+  sku_snapshot: string | null
+  unit_label_snapshot: string
+  quantity: string | number
+  disposition: 'restock' | 'damaged' | 'quarantine' | 'write_off' | 'not_applicable'
+  total_minor: string | number
+}
+
 interface StockForm {
   movement_type:
     | 'opening'
@@ -160,6 +185,9 @@ export default function Inventory({
   const [products, setProducts] = useState<Product[]>([])
   const [stocks, setStocks] = useState<Stock[]>([])
   const [movements, setMovements] = useState<Movement[]>([])
+  const [returnHistory, setReturnHistory] = useState<InventoryReturn[]>([])
+  const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
+  const [selectedReturn, setSelectedReturn] = useState<InventoryReturn | null>(null)
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -188,6 +216,8 @@ export default function Inventory({
       setProducts([])
       setStocks([])
       setMovements([])
+      setReturnHistory([])
+      setReturnHistoryLines([])
       setLoading(false)
       return
     }
@@ -196,8 +226,10 @@ export default function Inventory({
     setProducts([])
     setStocks([])
     setMovements([])
+    setReturnHistory([])
+    setReturnHistoryLines([])
 
-    const [productsResult, stockResult, movementsResult, roleResult] =
+    const [productsResult, stockResult, movementsResult, returnsResult, returnLinesResult, roleResult] =
       await Promise.all([
         supabase
           .from('location_catalog_items')
@@ -220,6 +252,19 @@ export default function Inventory({
           .limit(50),
 
         supabase
+          .from('sales_returns')
+          .select('id,sale_id,location_id,return_number,settlement_type,reason,total_minor,refunded_minor,processed_at,refund_payment_method,refund_reference')
+          .eq('business_id', business.id)
+          .eq('location_id', selectedLocationId)
+          .order('processed_at', { ascending: false })
+          .limit(100),
+
+        supabase
+          .from('sales_return_items')
+          .select('id,return_id,item_name_snapshot,sku_snapshot,unit_label_snapshot,quantity,disposition,total_minor')
+          .eq('business_id', business.id),
+
+        supabase
           .from('business_memberships')
           .select('role')
           .eq('business_id', business.id)
@@ -232,12 +277,16 @@ export default function Inventory({
     if (
       productsResult.error ||
       stockResult.error ||
-      movementsResult.error
+      movementsResult.error ||
+      returnsResult.error ||
+      returnLinesResult.error
     ) {
       setError(
         productsResult.error?.message ??
         stockResult.error?.message ??
         movementsResult.error?.message ??
+        returnsResult.error?.message ??
+        returnLinesResult.error?.message ??
         'Could not load inventory.',
       )
       setLoading(false)
@@ -252,6 +301,8 @@ export default function Inventory({
     )
     setStocks((stockResult.data ?? []) as Stock[])
     setMovements((movementsResult.data ?? []) as Movement[])
+    setReturnHistory((returnsResult.data ?? []) as InventoryReturn[])
+    setReturnHistoryLines((returnLinesResult.data ?? []) as InventoryReturnLine[])
     setRole(roleResult.data?.role ?? '')
     setLoading(false)
   }
@@ -783,6 +834,109 @@ export default function Inventory({
         </div>
       </section>
       
+
+      <section className="catalogue-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading">
+            <div>
+              <h2><RefreshCw size={17} /> Returns history</h2>
+              <p>See why items were returned and how each item was handled at this location. Tap a return to inspect its full record.</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="catalogue-empty">Loading returns history…</div>
+          ) : returnHistory.length === 0 ? (
+            <div className="catalogue-empty">
+              <span className="catalogue-empty-icon"><RefreshCw size={23} /></span>
+              <strong>No returns recorded at this location</strong>
+              <p>Processed returns, item conditions and refund details will appear here.</p>
+            </div>
+          ) : (
+            <div className="catalogue-table-wrap">
+              <table className="catalogue-table">
+                <thead>
+                  <tr>
+                    <th>Return</th>
+                    <th>Items / outcomes</th>
+                    <th>Reason</th>
+                    <th>Refund / credit</th>
+                    <th>Date</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {returnHistory.map((record) => {
+                    const lines = returnHistoryLines.filter(line => line.return_id === record.id)
+                    const outcomes = Array.from(new Set(lines.map(line => line.disposition.replace('_', ' '))))
+                    return (
+                      <tr key={record.id}>
+                        <td><strong>{record.return_number}</strong><small>{record.settlement_type === 'credit_note' ? 'Store credit' : 'Refund'}</small></td>
+                        <td>{lines.length} line{lines.length === 1 ? '' : 's'}<small>{outcomes.join(', ') || 'No item details'}</small></td>
+                        <td>{record.reason?.trim() || 'No reason supplied'}</td>
+                        <td>{formatMoney(record.refunded_minor, business.currency_code)}<small>{record.settlement_type === 'credit_note' ? 'Credit note issued' : 'Cash refund'}</small></td>
+                        <td>{new Date(record.processed_at).toLocaleString()}</td>
+                        <td><button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setSelectedReturn(record)}>View details</button></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {selectedReturn && (
+        <div className="catalogue-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedReturn(null) }}>
+          <div className="catalogue-dialog" role="dialog" aria-modal="true" aria-labelledby="inventory-return-title">
+            <div className="catalogue-dialog-header">
+              <div>
+                <h2 id="inventory-return-title">{selectedReturn.return_number}</h2>
+                <p>Return details · {new Date(selectedReturn.processed_at).toLocaleString()}</p>
+              </div>
+              <button type="button" className="catalogue-icon-button" onClick={() => setSelectedReturn(null)} aria-label="Close return details"><X size={20} /></button>
+            </div>
+            <div className="catalogue-form">
+              <div className="catalogue-summary">
+                <div><span>Return value</span><strong>{formatMoney(selectedReturn.total_minor, business.currency_code)}</strong></div>
+                <div><span>Refunded</span><strong>{formatMoney(selectedReturn.refunded_minor, business.currency_code)}</strong></div>
+                <div><span>Settlement</span><strong>{selectedReturn.settlement_type === 'credit_note' ? 'Store credit' : 'Refund'}</strong></div>
+              </div>
+              <div>
+                <strong>Reason for return</strong>
+                <p>{selectedReturn.reason?.trim() || 'No reason was recorded.'}</p>
+              </div>
+              <div>
+                <strong>Returned items and disposition</strong>
+                <div className="catalogue-table-wrap">
+                  <table className="catalogue-table">
+                    <thead><tr><th>Item</th><th>Quantity</th><th>Condition / action</th><th>Value</th></tr></thead>
+                    <tbody>
+                      {returnHistoryLines.filter(line => line.return_id === selectedReturn.id).map(line => (
+                        <tr key={line.id}>
+                          <td><strong>{line.item_name_snapshot}</strong><small>{line.sku_snapshot || 'No SKU'}</small></td>
+                          <td>{formatQuantity(line.quantity)} {line.unit_label_snapshot}</td>
+                          <td><span className={line.disposition === 'restock' ? 'catalogue-status active' : 'catalogue-status inventory-low'}>{line.disposition.replace('_', ' ')}</span></td>
+                          <td>{formatMoney(line.total_minor, business.currency_code)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div>
+                <strong>Refund information</strong>
+                <p>{selectedReturn.refunded_minor && Number(selectedReturn.refunded_minor) > 0 ? `${formatMoney(selectedReturn.refunded_minor, business.currency_code)} via ${selectedReturn.refund_payment_method?.replace('_', ' ') || 'recorded payment method'}` : selectedReturn.settlement_type === 'credit_note' ? 'The return was settled as customer store credit. See Returns & Credit Notes for the credit-note balance and redemption history.' : 'No cash refund was issued; the returned value was applied against the original sale balance.'}</p>
+                {selectedReturn.refund_reference && <p>Refund reference: {selectedReturn.refund_reference}</p>}
+              </div>
+              <div className="catalogue-dialog-actions">
+                <button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setSelectedReturn(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {movementDialog && selectedProduct && (
         <div className="catalogue-dialog-backdrop">

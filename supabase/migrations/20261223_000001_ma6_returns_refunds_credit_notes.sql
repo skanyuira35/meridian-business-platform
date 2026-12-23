@@ -139,6 +139,7 @@ begin
 
  select greatest(0,s.amount_paid_minor-coalesce(sum(refunded_minor),0)) into paid_left
  from public.sales_returns where business_id=p_business_id and sale_id=p_sale_id and status='completed';
+ if p_settlement_type='credit_note' and paid_left=0 then raise exception 'This return offsets an unpaid customer balance. Choose refund settlement to apply the return against the outstanding balance.'; end if;
  if p_settlement_type='refund' then
   refund:=least(tv,paid_left);
   if refund>0 and p_cash_account_id is null then raise exception 'Select a cash account for the refund.'; end if;
@@ -183,7 +184,7 @@ begin
  if p_settlement_type='credit_note' then
   cnno:='CN-'||to_char(clock_timestamp(),'YYYYMMDD')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
   insert into public.customer_credit_notes(business_id,customer_contact_id,source_return_id,credit_note_number,currency_code,issued_minor,remaining_minor,issued_by)
-  values(p_business_id,s.customer_contact_id,rid,cnno,s.currency_code,tv,tv,u) returning id into cnid;
+  values(p_business_id,s.customer_contact_id,rid,cnno,s.currency_code,least(tv,paid_left),least(tv,paid_left),u) returning id into cnid;
   update public.sales_returns set credit_note_id=cnid where business_id=p_business_id and id=rid;
  elsif refund>0 then
   insert into public.cash_transactions(business_id,cash_account_id,transaction_type,amount_minor,description,reference,transaction_date,notes,created_by,source_type,source_id)

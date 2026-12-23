@@ -226,7 +226,7 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     )}
 
     <section className="stats-grid dashboard-stats" aria-label="Business summary">
-      <StatCard label="Today's net sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : todaySales.length + ' sales less ' + todayReturnCount + ' returns today'} icon={<CreditCard size={18}/>} tone="blue" />} tone="blue" />
+      <StatCard label="Today's net sales" value={loading ? 'Loading…' : formatMoney(todayRevenue, currency)} note={loading ? 'Updating figures' : todaySales.length + ' sales less ' + todayReturnCount + ' returns today'} icon={<CreditCard size={18}/>} tone="blue" />
       <StatCard label="Monthly expenses" value={loading ? 'Loading…' : formatMoney(monthlyExpenses, currency)} note="Recorded this month" icon={<Wallet size={18}/>} tone="amber" />
       <StatCard label="Products in stock" value={loading ? '…' : String(productsInStock)} note={loading ? 'Updating stock' : `${totalUnitsInStock} total units on hand`} icon={<Boxes size={18}/>} tone="blue" />
       <StatCard label="Recent sales" value={loading ? '…' : String(recentSales.length)} note="Latest completed transactions shown below" icon={<ShoppingBag size={18}/>} tone="green" />

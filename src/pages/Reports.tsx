@@ -241,7 +241,7 @@ export default function Reports({ business }: { business: Business }) {
         const paymentRows = (paymentsResult.data ?? []) as SalePayment[]
         setSalePayments(paymentRows)
 
-        const allReturns = [...new Map([...returnsInPeriod, ...returnsForSales].map(item => [item.id, item])).values()]
+        const allReturns = [...new Map([...returnsInPeriod, ...returnsForSales].map(item => [item.id, item] as const)).values()]
         const returnIds = allReturns.map(item => item.id)
         const paymentIds = paymentRows.map(item => item.id)
         const [creditNotesResult, redemptionsResult, returnItemsResult] = await Promise.all([
@@ -455,7 +455,7 @@ export default function Reports({ business }: { business: Business }) {
       icon: CreditCard,
     },
     {
-      label: 'Credit notes redeemed',
+      label: 'Credit notes redeemed on these sales',
       value: money(creditNotesRedeemed, currency),
       note: 'Store credit applied to these sales',
       icon: CreditCard,

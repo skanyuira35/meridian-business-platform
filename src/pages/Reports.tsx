@@ -407,10 +407,10 @@ export default function Reports({ business }: { business: Business }) {
 
       const sold = sales
         .filter(sale => sale.sale_date.slice(0, 10) === key)
-        .reduce((sum, sale) => sum + Number(sale.total_minor), 0)
+        .reduce((sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor), 0)
       const returned = periodReturns
         .filter(item => item.processed_at.slice(0, 10) === key)
-        .reduce((sum, item) => sum + Number(item.total_minor), 0)
+        .reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0)
 
       days.push({ date: key, total: sold - returned })
     }

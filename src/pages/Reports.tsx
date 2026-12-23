@@ -244,7 +244,6 @@ export default function Reports({ business }: { business: Business }) {
         const allReturns = [...new Map([...returnsInPeriod, ...returnsForSales].map(item => [item.id, item])).values()]
         const returnIds = allReturns.map(item => item.id)
         const paymentIds = paymentRows.map(item => item.id)
-        const creditNoteIds = allReturns.map(item => item.credit_note_id).filter((id): id is string => Boolean(id))
         const [creditNotesResult, redemptionsResult, returnItemsResult] = await Promise.all([
           returnIds.length
             ? supabase.from('customer_credit_notes').select('id, source_return_id, issued_minor').eq('business_id', business.id).in('source_return_id', returnIds)

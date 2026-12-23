@@ -159,6 +159,18 @@ function formatQuantity(value: string | number): string {
   })
 }
 
+function dispositionLabel(disposition: InventoryReturnLine['disposition']): string {
+  const labels: Record<InventoryReturnLine['disposition'], string> = {
+    restock: 'Restocked',
+    damaged: 'Damaged',
+    quarantine: 'Quarantine',
+    write_off: 'Write-off',
+    not_applicable: 'Not applicable (service)',
+  }
+
+  return labels[disposition]
+}
+
 function movementLabel(type: Movement['movement_type']): string {
   const labels: Record<Movement['movement_type'], string> = {
     opening: 'Opening stock',
@@ -868,7 +880,7 @@ export default function Inventory({
                 <tbody>
                   {returnHistory.map((record) => {
                     const lines = returnHistoryLines.filter(line => line.return_id === record.id)
-                    const outcomes = Array.from(new Set(lines.map(line => line.disposition.replace('_', ' '))))
+                    const outcomes = Array.from(new Set(lines.map(line => dispositionLabel(line.disposition))))
                     return (
                       <tr key={record.id}>
                         <td><strong>{record.return_number}</strong><small>{record.settlement_type === 'credit_note' ? 'Store credit' : 'Refund'}</small></td>
@@ -911,7 +923,7 @@ export default function Inventory({
                 <strong>Returned items and disposition</strong>
                 <div className="catalogue-table-wrap">
                   <table className="catalogue-table">
-                    <thead><tr><th>Item</th><th>Quantity</th><th>Condition / action</th><th>Value</th></tr></thead>
+                    <thead><tr><th>Item</th><th>Quantity</th><th>Selected disposition</th><th>Value</th></tr></thead>
                     <tbody>
                       {returnHistoryLines.filter(line => line.return_id === selectedReturn.id).map(line => (
                         <tr key={line.id}>

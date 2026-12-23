@@ -1559,7 +1559,7 @@ export default function Sales({ business }: { business: Business }) {
                 <span>Balance</span>
                 <span className="text-amber-700 dark:text-amber-300">
                   {formatMoney(
-                    Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
+                    adjustedOutstanding(selectedSale),
                     business.currency_code,
                   )}
                 </span>

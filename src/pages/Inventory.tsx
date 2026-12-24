@@ -85,6 +85,21 @@ interface InventoryReturnLine {
   total_minor: string | number
 }
 
+interface NonSellableStock {
+  id: string
+  catalog_item_id: string
+  source_return_id: string
+  source_return_item_id: string
+  status: 'quarantined' | 'damaged' | 'released' | 'written_off'
+  original_disposition: 'damaged' | 'quarantine' | 'write_off'
+  quantity: string | number
+  unit_cost_minor: string | number | null
+  notes: string | null
+  resolution_note: string | null
+  received_at: string
+  resolved_at: string | null
+}
+
 interface StockForm {
   movement_type:
     | 'opening'
@@ -198,7 +213,7 @@ export default function Inventory({
   const [stocks, setStocks] = useState<Stock[]>([])
   const [movements, setMovements] = useState<Movement[]>([])
   const [returnHistory, setReturnHistory] = useState<InventoryReturn[]>([])
-  const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
+  const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])\n  const [nonSellableStock, setNonSellableStock] = useState<NonSellableStock[]>([])\n  const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
   const [selectedReturn, setSelectedReturn] = useState<InventoryReturn | null>(null)
   const [role, setRole] = useState('')
   const [loading, setLoading] = useState(true)
@@ -496,6 +511,33 @@ export default function Inventory({
     setMovementDialog(false)
     setNotice('Stock movement recorded successfully.')
     setSaving(false)
+    await loadData()
+  }
+
+  async function resolveNonSellable(record: NonSellableStock, action: 'release' | 'quarantine' | 'write_off') {
+    if (!supabase) return
+    const note = resolutionNotes[record.id]?.trim() ?? ''
+    setSaving(true)
+    setError('')
+    setNotice('')
+    const { error: rpcError } = await supabase.rpc('resolve_location_non_sellable_stock', {
+      p_business_id: business.id,
+      p_record_id: record.id,
+      p_action: action,
+      p_note: note || null,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice(action === 'release'
+      ? 'Quarantined stock released into sellable inventory.'
+      : action === 'quarantine'
+        ? 'Damaged stock moved to quarantine for inspection.'
+        : 'Stock written off successfully.')
+    setSaving(false)
+    setResolutionNotes(current => ({ ...current, [record.id]: '' }))
     await loadData()
   }
 
@@ -889,6 +931,67 @@ export default function Inventory({
                         <td>{formatMoney(record.refunded_minor, business.currency_code)}<small>{record.settlement_type === 'credit_note' ? 'Credit note issued' : 'Cash refund'}</small></td>
                         <td>{new Date(record.processed_at).toLocaleString()}</td>
                         <td><button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setSelectedReturn(record)}>View details</button></td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="catalogue-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading">
+            <div>
+              <h2><Boxes size={17} /> Damaged &amp; quarantined stock</h2>
+              <p>Returned products kept outside sellable inventory. Release quarantined items only after inspection, or record a write-off.</p>
+            </div>
+          </div>
+          {loading ? (
+            <div className="catalogue-empty">Loading non-sellable stock…</div>
+          ) : nonSellableStock.length === 0 ? (
+            <div className="catalogue-empty">
+              <strong>No non-sellable stock recorded</strong>
+              <p>Returned products marked damaged, quarantine or write-off will be tracked here separately from sellable stock.</p>
+            </div>
+          ) : (
+            <div className="catalogue-table-wrap">
+              <table className="catalogue-table">
+                <thead><tr><th>Product</th><th>Quantity</th><th>Condition / status</th><th>Received</th><th>Notes &amp; actions</th></tr></thead>
+                <tbody>
+                  {nonSellableStock.map(record => {
+                    const product = products.find(item => item.id === record.catalog_item_id)
+                    const active = record.status === 'quarantined' || record.status === 'damaged'
+                    return (
+                      <tr key={record.id}>
+                        <td><strong>{product?.name ?? 'Archived / unknown product'}</strong><small>Return ID: {record.source_return_id.slice(0, 8)}</small></td>
+                        <td>{formatQuantity(record.quantity)} {product?.unit_label ?? ''}</td>
+                        <td><span className={record.status === 'released' ? 'catalogue-status active' : record.status === 'written_off' ? 'catalogue-status' : 'catalogue-status inventory-low'}>{record.status.replace('_', ' ')}</span><small>Original: {record.original_disposition.replace('_', ' ')}</small></td>
+                        <td>{new Date(record.received_at).toLocaleString()}</td>
+                        <td>
+                          <div className="space-y-2">
+                            <small>{record.resolution_note || record.notes || 'No notes recorded.'}</small>
+                            {active && canManage && (
+                              <>
+                                <input
+                                  value={resolutionNotes[record.id] ?? ''}
+                                  onChange={event => setResolutionNotes(current => ({ ...current, [record.id]: event.target.value }))}
+                                  maxLength={1000}
+                                  placeholder="Inspection / resolution note (optional)"
+                                  aria-label="Resolution note"
+                                />
+                                <div className="catalogue-actions">
+                                  {record.status === 'quarantined' && <button type="button" disabled={saving} title="Release into sellable inventory" onClick={() => void resolveNonSellable(record, 'release')}>Release</button>}
+                                  {record.status === 'damaged' && <button type="button" disabled={saving} title="Move to quarantine for inspection" onClick={() => void resolveNonSellable(record, 'quarantine')}>Quarantine</button>}
+                                  <button type="button" disabled={saving} title="Write off this stock" onClick={() => void resolveNonSellable(record, 'write_off')}>Write off</button>
+                                </div>
+                              </>
+                            )}
+                            {!active && <small>{record.status === 'released' ? 'Added back to sellable stock' : 'Removed from stock permanently'}</small>}
+                          </div>
+                        </td>
                       </tr>
                     )
                   })}

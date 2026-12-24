@@ -42,6 +42,41 @@ interface SaleLine {
   quantity: number | string
 }
 
+interface SalesReturn {
+  id: string
+  sale_id: string
+  return_number: string
+  subtotal_minor: number | string
+  discount_minor: number | string
+  total_minor: number | string
+  refunded_minor: number | string
+  credit_note_id: string | null
+  processed_at: string
+}
+
+interface CreditNote {
+  id: string
+  source_return_id: string
+  issued_minor: number | string
+}
+
+interface SalePayment {
+  id: string
+  sale_id: string
+  amount_minor: number | string
+}
+
+interface CreditRedemption {
+  sale_payment_id: string
+  amount_minor: number | string
+}
+
+interface ReturnMovement {
+  catalog_item_id: string
+  quantity: number | string
+  unit_cost_minor: number | string | null
+}
+
 interface Expense {
   amount_minor: number | string
   category: string
@@ -88,6 +123,12 @@ export default function Reports({ business }: { business: Business }) {
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [stock, setStock] = useState<Stock[]>([])
   const [saleLines, setSaleLines] = useState<SaleLine[]>([])
+  const [periodReturns, setPeriodReturns] = useState<SalesReturn[]>([])
+  const [saleReturns, setSaleReturns] = useState<SalesReturn[]>([])
+  const [creditNotes, setCreditNotes] = useState<CreditNote[]>([])
+  const [salePayments, setSalePayments] = useState<SalePayment[]>([])
+  const [creditRedemptions, setCreditRedemptions] = useState<CreditRedemption[]>([])
+  const [returnMovements, setReturnMovements] = useState<ReturnMovement[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -120,7 +161,18 @@ export default function Reports({ business }: { business: Business }) {
       stockQuery = stockQuery.eq('location_id', selectedLocationId)
     }
 
-    const [salesResult, purchaseResult, stockResult, expensesResult] = await Promise.all([
+    let returnsQuery = supabase
+      .from('sales_returns')
+      .select('id, sale_id, return_number, subtotal_minor, discount_minor, total_minor, refunded_minor, credit_note_id, processed_at')
+      .eq('business_id', business.id)
+      .eq('status', 'completed')
+      .gte('processed_at', startDate + 'T00:00:00')
+      .order('processed_at', { ascending: false })
+    if (reportScope === 'location' && selectedLocationId) {
+      returnsQuery = returnsQuery.eq('location_id', selectedLocationId)
+    }
+
+    const [salesResult, purchaseResult, stockResult, expensesResult, returnsResult] = await Promise.all([
       salesQuery,
       supabase
         .from('purchase_orders')
@@ -135,38 +187,106 @@ export default function Reports({ business }: { business: Business }) {
         .eq('business_id', business.id)
         .gte('expense_date', startDate)
         .order('expense_date', { ascending: false }),
+      returnsQuery,
     ])
 
-    if (salesResult.error || purchaseResult.error || stockResult.error || expensesResult.error) {
+    if (salesResult.error || purchaseResult.error || stockResult.error || expensesResult.error || returnsResult.error) {
       setError(
         salesResult.error?.message ||
         purchaseResult.error?.message ||
         stockResult.error?.message ||
         expensesResult.error?.message ||
+        returnsResult.error?.message ||
         'Unable to load reports.',
       )
     } else {
       setSales((salesResult.data ?? []) as Sale[])
       setPurchases((purchaseResult.data ?? []) as Purchase[])
       setStock((stockResult.data ?? []) as Stock[])
+      const returnsInPeriod = (returnsResult.data ?? []) as SalesReturn[]
+      setPeriodReturns(returnsInPeriod)
       setExpenses((expensesResult.data ?? []) as Expense[])
 
       const saleIds = (salesResult.data ?? []).map(sale => sale.id)
-      if (saleIds.length > 0) {
-        const saleLinesResult = await supabase
-          .from('sale_items')
-          .select('catalog_item_id, item_type_snapshot, quantity')
-          .eq('business_id', business.id)
-          .in('sale_id', saleIds)
+      const [saleLinesResult, saleReturnsResult, paymentsResult] = saleIds.length > 0
+        ? await Promise.all([
+            supabase.from('sale_items')
+              .select('catalog_item_id, item_type_snapshot, quantity')
+              .eq('business_id', business.id).in('sale_id', saleIds),
+            supabase.from('sales_returns')
+              .select('id, sale_id, return_number, subtotal_minor, discount_minor, total_minor, refunded_minor, credit_note_id, processed_at')
+              .eq('business_id', business.id).eq('status', 'completed').in('sale_id', saleIds),
+            supabase.from('sale_payments')
+              .select('id, sale_id, amount_minor')
+              .eq('business_id', business.id).in('sale_id', saleIds),
+          ])
+        : [
+            { data: [], error: null },
+            { data: [], error: null },
+            { data: [], error: null },
+          ]
 
-        if (saleLinesResult.error) {
-          setError(saleLinesResult.error.message)
-          setSaleLines([])
-        } else {
-          setSaleLines((saleLinesResult.data ?? []) as SaleLine[])
-        }
-      } else {
+      if (saleLinesResult.error || saleReturnsResult.error || paymentsResult.error) {
+        setError(saleLinesResult.error?.message || saleReturnsResult.error?.message || paymentsResult.error?.message || 'Unable to load return-aware sales data.')
         setSaleLines([])
+        setSaleReturns([])
+        setSalePayments([])
+        setCreditNotes([])
+        setCreditRedemptions([])
+        setReturnMovements([])
+      } else {
+        const returnsForSales = (saleReturnsResult.data ?? []) as SalesReturn[]
+        setSaleLines((saleLinesResult.data ?? []) as SaleLine[])
+        setSaleReturns(returnsForSales)
+        const paymentRows = (paymentsResult.data ?? []) as SalePayment[]
+        setSalePayments(paymentRows)
+
+        const allReturns = [...new Map([...returnsInPeriod, ...returnsForSales].map(item => [item.id, item] as const)).values()]
+        const returnIds = allReturns.map(item => item.id)
+        const paymentIds = paymentRows.map(item => item.id)
+        const [creditNotesResult, redemptionsResult, returnItemsResult] = await Promise.all([
+          returnIds.length
+            ? supabase.from('customer_credit_notes').select('id, source_return_id, issued_minor').eq('business_id', business.id).in('source_return_id', returnIds)
+            : Promise.resolve({ data: [], error: null }),
+          paymentIds.length
+            ? supabase.from('customer_credit_note_redemptions').select('sale_payment_id, amount_minor').eq('business_id', business.id).in('sale_payment_id', paymentIds)
+            : Promise.resolve({ data: [], error: null }),
+          returnsInPeriod.length
+            ? supabase.from('sales_return_items').select('return_id, catalog_item_id, quantity, disposition').eq('business_id', business.id).in('return_id', returnsInPeriod.map(item => item.id))
+            : Promise.resolve({ data: [], error: null }),
+        ])
+
+        if (creditNotesResult.error || redemptionsResult.error || returnItemsResult.error) {
+          setError(creditNotesResult.error?.message || redemptionsResult.error?.message || returnItemsResult.error?.message || 'Unable to load return settlement details.')
+          setCreditNotes([])
+          setCreditRedemptions([])
+          setReturnMovements([])
+        } else {
+          const noteRows = (creditNotesResult.data ?? []) as CreditNote[]
+          const redemptionRows = (redemptionsResult.data ?? []) as CreditRedemption[]
+          setCreditNotes(noteRows)
+          setCreditRedemptions(redemptionRows)
+
+          const restockReturns = returnsInPeriod.filter(item =>
+            (returnItemsResult.data ?? []).some((line: any) => line.return_id === item.id && line.disposition === 'restock'),
+          )
+          const restockNotes = restockReturns.map(item => 'Customer return ' + item.return_number + ' — restocked')
+          if (restockNotes.length) {
+            const movementResult = await supabase.from('location_inventory_movements')
+              .select('catalog_item_id, quantity, unit_cost_minor')
+              .eq('business_id', business.id)
+              .eq('movement_type', 'received')
+              .in('notes', restockNotes)
+            if (movementResult.error) {
+              setError(movementResult.error.message)
+              setReturnMovements([])
+            } else {
+              setReturnMovements((movementResult.data ?? []) as ReturnMovement[])
+            }
+          } else {
+            setReturnMovements([])
+          }
+        }
       }
     }
 
@@ -177,26 +297,42 @@ export default function Reports({ business }: { business: Business }) {
     void loadReports()
   }, [business.id, period, selectedLocationId, reportScope])
 
-  const completedSales = useMemo(
-    () => sales.reduce(
-      (sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor),
-      0,
-    ),
+  const grossSales = useMemo(
+    () => sales.reduce((sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor), 0),
     [sales],
   )
 
-  const paymentsReceived = useMemo(
-    () => sales.reduce((sum, sale) => sum + Number(sale.amount_paid_minor), 0),
-    [sales],
+  const returnsValue = useMemo(
+    () => periodReturns.reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0),
+    [periodReturns],
   )
+
+  const completedSales = grossSales - returnsValue
+
+  const redeemedPaymentIds = new Set(creditRedemptions.map(item => item.sale_payment_id))
+  const paymentsReceived = salePayments.reduce(
+    (sum, payment) => sum + (redeemedPaymentIds.has(payment.id) ? 0 : Number(payment.amount_minor)),
+    0,
+  )
+
+  const cashRefunds = periodReturns.reduce((sum, item) => sum + Number(item.refunded_minor), 0)
+  const creditNotesIssued = periodReturns.reduce((sum, item) => {
+    const note = creditNotes.find(candidate => candidate.source_return_id === item.id)
+    return sum + Number(note?.issued_minor ?? 0)
+  }, 0)
+  const creditNotesRedeemed = creditRedemptions.reduce((sum, item) => sum + Number(item.amount_minor), 0)
 
   const outstanding = useMemo(
-    () => sales.reduce(
-      (sum, sale) =>
-        sum + Math.max(0, Number(sale.total_minor) - Number(sale.amount_paid_minor)),
-      0,
-    ),
-    [sales],
+    () => sales.reduce((sum, sale) => {
+      const returnReduction = saleReturns
+        .filter(item => item.sale_id === sale.id)
+        .reduce((total, item) => {
+          const note = creditNotes.find(candidate => candidate.source_return_id === item.id)
+          return total + Math.max(0, Number(item.total_minor) - Number(item.refunded_minor) - Number(note?.issued_minor ?? 0))
+        }, 0)
+      return sum + Math.max(0, Number(sale.total_minor) - Number(sale.amount_paid_minor) - returnReduction)
+    }, 0),
+    [sales, saleReturns, creditNotes],
   )
 
   const purchaseTotal = useMemo(
@@ -221,7 +357,7 @@ export default function Reports({ business }: { business: Business }) {
 
   const estimatedCogs = useMemo(() => {
     const costs = new Map(stock.map(item => [item.catalog_item_id, Number(item.average_unit_cost_minor ?? 0)]))
-    return saleLines.reduce((result, line) => {
+    const sold = saleLines.reduce((result, line) => {
       if (line.item_type_snapshot !== 'product') return result
       const unitCost = costs.get(line.catalog_item_id)
       if (unitCost === undefined || unitCost <= 0) {
@@ -231,7 +367,9 @@ export default function Reports({ business }: { business: Business }) {
       result.total += Number(line.quantity) * unitCost
       return result
     }, { total: 0, uncostedLines: 0 })
-  }, [saleLines, stock])
+    const returnedCost = returnMovements.reduce((sum, movement) => sum + Number(movement.quantity) * Number(movement.unit_cost_minor ?? 0), 0)
+    return { ...sold, returnedCost, total: Math.max(0, sold.total - returnedCost) }
+  }, [saleLines, stock, returnMovements])
 
   const estimatedGrossProfit = completedSales - estimatedCogs.total
   const estimatedNetOperatingProfit = estimatedGrossProfit - operatingExpenses
@@ -267,15 +405,18 @@ export default function Reports({ business }: { business: Business }) {
       date.setDate(date.getDate() - i)
       const key = date.toISOString().slice(0, 10)
 
-      const total = sales
+      const sold = sales
         .filter(sale => sale.sale_date.slice(0, 10) === key)
-        .reduce((sum, sale) => sum + Number(sale.total_minor), 0)
+        .reduce((sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor), 0)
+      const returned = periodReturns
+        .filter(item => item.processed_at.slice(0, 10) === key)
+        .reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0)
 
-      days.push({ date: key, total })
+      days.push({ date: key, total: sold - returned })
     }
 
     return days
-  }, [sales, period])
+  }, [sales, periodReturns, period])
 
   const maxDailySales = Math.max(
     ...dailySales.map(day => day.total),
@@ -286,20 +427,38 @@ export default function Reports({ business }: { business: Business }) {
     {
       label: 'Sales revenue',
       value: money(completedSales, currency),
-      note: 'Completed sales, excluding sales tax',
+      note: 'Completed sales less returns processed in this period, excluding tax',
       icon: TrendingUp,
     },
     {
       label: 'Payments received',
       value: money(paymentsReceived, currency),
-      note: 'Money collected from customers',
+      note: 'Cash payments on these sales; store-credit redemptions excluded',
       icon: CreditCard,
     },
     {
-      label: 'Outstanding',
+      label: 'Outstanding after returns',
       value: money(outstanding, currency),
       note: 'Unpaid completed sales',
       icon: Wallet,
+    },
+    {
+      label: 'Cash refunds',
+      value: money(cashRefunds, currency),
+      note: 'Refunds processed during this period',
+      icon: RefreshCw,
+    },
+    {
+      label: 'Credit notes issued',
+      value: money(creditNotesIssued, currency),
+      note: 'Store credit issued for returns',
+      icon: CreditCard,
+    },
+    {
+      label: 'Credit notes redeemed on these sales',
+      value: money(creditNotesRedeemed, currency),
+      note: 'Store credit applied to these sales',
+      icon: CreditCard,
     },
     {
       label: 'Purchases',
@@ -430,7 +589,15 @@ export default function Reports({ business }: { business: Business }) {
                 <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(completedSales, currency)}</p>
               </div>
               <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Estimated cost of goods sold</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Gross sales before returns (excluding tax)</p>
+                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(grossSales, currency)}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Returns processed (excluding tax)</p>
+                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(returnsValue, currency)}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Estimated cost of goods sold after restocked returns</p>
                 <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{money(estimatedCogs.total, currency)}</p>
               </div>
               <div className="rounded-lg bg-slate-50 p-4 dark:bg-slate-800">
@@ -448,13 +615,18 @@ export default function Reports({ business }: { business: Business }) {
                 <p className={estimatedNetOperatingProfit >= 0 ? "mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400" : "mt-1 text-2xl font-bold text-red-600 dark:text-red-400"}>{money(estimatedNetOperatingProfit, currency)}</p>
               </div>
             </div>
+            {estimatedCogs.returnedCost > 0 && (
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Historical cost restored for restocked returns: {money(estimatedCogs.returnedCost, currency)}.
+              </p>
+            )}
             {estimatedCogs.uncostedLines > 0 && (
               <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
                 Cost data is missing for {estimatedCogs.uncostedLines} sold product line(s). Estimated profit may be higher than actual until those products have recorded inventory costs.
               </p>
             )}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Product costs are estimated using each product's current recorded average inventory cost. Services are excluded from stock cost. Purchase orders are shown separately and are not deducted as operating expenses.
+              Product costs are estimated using each product's current recorded average inventory cost. Restocked returns reduce estimated cost using the historical cost recorded on the return movement. Services are excluded from stock cost. Purchase orders are shown separately and are not deducted as operating expenses.
             </p>
             {expenseCategories.length > 0 && (
               <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">

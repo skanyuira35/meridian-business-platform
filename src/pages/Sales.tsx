@@ -59,6 +59,22 @@ interface SaleItem {
   line_total_minor?: number | string
 }
 
+interface SaleReturn {
+  id: string
+  sale_id: string
+  total_minor: number | string
+  subtotal_minor: number | string
+  discount_minor: number | string
+  refunded_minor: number | string
+  credit_note_id: string | null
+}
+
+interface CreditNote {
+  id: string
+  source_return_id: string
+  issued_minor: number | string
+}
+
 interface Sale {
   id: string
   business_id: string
@@ -183,6 +199,8 @@ export default function Sales({ business }: { business: Business }) {
   const { allLocations, selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const [sales, setSales] = useState<Sale[]>([])
+  const [saleReturns, setSaleReturns] = useState<SaleReturn[]>([])
+  const [creditNotes, setCreditNotes] = useState<CreditNote[]>([])
   const [catalogue, setCatalogue] = useState<CatalogueItem[]>([])
   const [customers, setCustomers] = useState<Contact[]>([])
   const [cashAccounts, setCashAccounts] = useState<CashAccountOption[]>([])
@@ -225,7 +243,7 @@ export default function Sales({ business }: { business: Business }) {
     setLoading(true)
     setError('')
 
-    const [salesResult, catalogueResult, customersResult, cashAccountsResult, roleResult] =
+    const [salesResult, catalogueResult, customersResult, cashAccountsResult, roleResult, returnsResult] =
       await Promise.all([
         supabase
           .from('sales')
@@ -261,13 +279,21 @@ export default function Sales({ business }: { business: Business }) {
           .eq('business_id', business.id)
           .eq('user_id', user.id)
           .maybeSingle(),
+
+        supabase
+          .from('sales_returns')
+          .select('id, sale_id, total_minor, subtotal_minor, discount_minor, refunded_minor, credit_note_id')
+          .eq('business_id', business.id)
+          .eq('status', 'completed'),
       ])
 
-    if (salesResult.error || catalogueResult.error || customersResult.error || cashAccountsResult.error) {
+    if (salesResult.error || catalogueResult.error || customersResult.error || cashAccountsResult.error || returnsResult.error) {
       setError(
         salesResult.error?.message ??
         catalogueResult.error?.message ??
         customersResult.error?.message ??
+        cashAccountsResult.error?.message ??
+        returnsResult.error?.message ??
         'Could not load sales data.',
       )
       setLoading(false)
@@ -275,6 +301,24 @@ export default function Sales({ business }: { business: Business }) {
     }
 
     setSales((salesResult.data ?? []) as Sale[])
+    const returnRows = (returnsResult.data ?? []) as SaleReturn[]
+    setSaleReturns(returnRows)
+    const returnIds = returnRows.map(item => item.id)
+    if (returnIds.length) {
+      const notesResult = await supabase
+        .from('customer_credit_notes')
+        .select('id, source_return_id, issued_minor')
+        .eq('business_id', business.id)
+        .in('source_return_id', returnIds)
+      if (notesResult.error) {
+        setError(notesResult.error.message)
+        setCreditNotes([])
+      } else {
+        setCreditNotes((notesResult.data ?? []) as CreditNote[])
+      }
+    } else {
+      setCreditNotes([])
+    }
     setCatalogue((catalogueResult.data ?? []).flatMap((row: any) => row.catalog_items ? [row.catalog_items as CatalogueItem] : []))
     setCustomers((customersResult.data ?? []) as Contact[])
     setCashAccounts((cashAccountsResult.data ?? []) as CashAccountOption[])
@@ -310,17 +354,23 @@ export default function Sales({ business }: { business: Business }) {
     (sale) => sale.status === 'completed',
   )
 
+  function adjustedOutstanding(sale: Sale): number {
+    const returnReduction = saleReturns
+      .filter(item => item.sale_id === sale.id)
+      .reduce((sum, item) => {
+        const note = creditNotes.find(candidate => candidate.source_return_id === item.id)
+        return sum + Math.max(0, Number(item.total_minor) - Number(item.refunded_minor) - Number(note?.issued_minor ?? 0))
+      }, 0)
+    return Math.max(0, Number(sale.total_minor) - Number(sale.amount_paid_minor) - returnReduction)
+  }
+
   const totalSales = completedSales.reduce(
-    (sum, sale) => sum + Number(sale.total_minor),
+    (sum, sale) => sum + Number(sale.subtotal_minor) - Number(sale.discount_minor),
     0,
-  )
+  ) - saleReturns.reduce((sum, item) => sum + Number(item.subtotal_minor) - Number(item.discount_minor), 0)
 
   const totalOutstanding = completedSales.reduce(
-    (sum, sale) =>
-      sum + Math.max(
-        0,
-        Number(sale.total_minor) - Number(sale.amount_paid_minor),
-      ),
+    (sum, sale) => sum + adjustedOutstanding(sale),
     0,
   )
 
@@ -589,10 +639,7 @@ export default function Sales({ business }: { business: Business }) {
     setSelectedSale(sale)
 
     const digits = currencyDigits(business.currency_code)
-    const outstanding = Math.max(
-      0,
-      Number(sale.total_minor) - Number(sale.amount_paid_minor),
-    )
+    const outstanding = adjustedOutstanding(sale)
 
     setPaymentForm({
       amount: (outstanding / 10 ** digits).toFixed(digits),
@@ -726,7 +773,7 @@ export default function Sales({ business }: { business: Business }) {
         <p class="total">Total: ${money(sale.total_minor)}</p>
         <p>Paid: ${money(sale.amount_paid_minor)}</p>
         <p>Balance: ${money(
-          Math.max(0, Number(sale.total_minor) - Number(sale.amount_paid_minor)),
+          adjustedOutstanding(sale),
         )}</p>
         <hr />
         <h3>Payments</h3>
@@ -815,7 +862,7 @@ export default function Sales({ business }: { business: Business }) {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
-          <div className="text-sm text-gray-500 dark:text-gray-400">Sales revenue</div>
+          <div className="text-sm text-gray-500 dark:text-gray-400">Sales revenue after returns</div>
           <p className="mt-3 text-xl font-bold">
             {formatMoney(totalSales, business.currency_code)}
           </p>
@@ -1320,7 +1367,7 @@ export default function Sales({ business }: { business: Business }) {
                 <span>Outstanding</span>
                 <span className="text-amber-700 dark:text-amber-300">
                   {formatMoney(
-                    Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
+                    adjustedOutstanding(selectedSale),
                     business.currency_code,
                   )}
                 </span>
@@ -1514,7 +1561,7 @@ export default function Sales({ business }: { business: Business }) {
                 <span>Balance</span>
                 <span className="text-amber-700 dark:text-amber-300">
                   {formatMoney(
-                    Math.max(0, Number(selectedSale.total_minor) - Number(selectedSale.amount_paid_minor)),
+                    adjustedOutstanding(selectedSale),
                     business.currency_code,
                   )}
                 </span>

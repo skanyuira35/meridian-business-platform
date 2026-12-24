@@ -247,6 +247,7 @@ export default function Inventory({
       setMovements([])
       setReturnHistory([])
       setReturnHistoryLines([])
+      setNonSellableStock([])
       setLoading(false)
       return
     }
@@ -257,8 +258,9 @@ export default function Inventory({
     setMovements([])
     setReturnHistory([])
     setReturnHistoryLines([])
+    setNonSellableStock([])
 
-    const [productsResult, stockResult, movementsResult, returnsResult, returnLinesResult, roleResult] =
+    const [productsResult, stockResult, movementsResult, returnsResult, returnLinesResult, nonSellableResult, roleResult] =
       await Promise.all([
         supabase
           .from('location_catalog_items')
@@ -294,6 +296,14 @@ export default function Inventory({
           .eq('business_id', business.id),
 
         supabase
+          .from('location_non_sellable_stock')
+          .select('id,catalog_item_id,source_return_id,source_return_item_id,status,original_disposition,quantity,unit_cost_minor,notes,resolution_note,received_at,resolved_at')
+          .eq('business_id', business.id)
+          .eq('location_id', selectedLocationId)
+          .order('received_at', { ascending: false })
+          .limit(200),
+
+        supabase
           .from('business_memberships')
           .select('role')
           .eq('business_id', business.id)
@@ -308,7 +318,8 @@ export default function Inventory({
       stockResult.error ||
       movementsResult.error ||
       returnsResult.error ||
-      returnLinesResult.error
+      returnLinesResult.error ||
+      nonSellableResult.error
     ) {
       setError(
         productsResult.error?.message ??
@@ -316,6 +327,7 @@ export default function Inventory({
         movementsResult.error?.message ??
         returnsResult.error?.message ??
         returnLinesResult.error?.message ??
+        nonSellableResult.error?.message ??
         'Could not load inventory.',
       )
       setLoading(false)
@@ -332,6 +344,7 @@ export default function Inventory({
     setMovements((movementsResult.data ?? []) as Movement[])
     setReturnHistory((returnsResult.data ?? []) as InventoryReturn[])
     setReturnHistoryLines((returnLinesResult.data ?? []) as InventoryReturnLine[])
+    setNonSellableStock((nonSellableResult.data ?? []) as NonSellableStock[])
     setRole(roleResult.data?.role ?? '')
     setLoading(false)
   }

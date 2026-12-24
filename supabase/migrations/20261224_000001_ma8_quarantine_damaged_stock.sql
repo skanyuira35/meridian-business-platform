@@ -1,4 +1,5 @@
 -- MA8: track returned non-sellable inventory and controlled disposition.
+alter table public.sales_return_items add constraint sales_return_items_business_id_id_unique unique(business_id,id);
 create table public.location_non_sellable_stock (
  id uuid primary key default gen_random_uuid(),
  business_id uuid not null references public.businesses(id) on delete restrict,

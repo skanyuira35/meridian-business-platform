@@ -238,6 +238,8 @@ export default function Inventory({
   const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
   const [nonSellableStock, setNonSellableStock] = useState<NonSellableStock[]>([])
   const [stocktakes, setStocktakes] = useState<Stocktake[]>([])
+  const [stocktakeHistoryLimit, setStocktakeHistoryLimit] = useState(30)
+  const [hasMoreStocktakes, setHasMoreStocktakes] = useState(false)
   const [stocktakeHistoryItems, setStocktakeHistoryItems] = useState<StocktakeItem[]>([])
   const [selectedStocktakeId, setSelectedStocktakeId] = useState('')
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([])
@@ -398,13 +400,14 @@ export default function Inventory({
       .eq('business_id', business.id)
       .eq('location_id', selectedLocationId)
       .order('created_at', { ascending: false })
-      .limit(30)
+      .limit(stocktakeHistoryLimit)
     if (stocktakeError) {
       setError(stocktakeError.message)
       return
     }
     const records = (data ?? []) as Stocktake[]
     setStocktakes(records)
+    setHasMoreStocktakes(records.length === stocktakeHistoryLimit)
     if (records.length) {
       const { data: historyLines, error: historyError } = await supabase
         .from('location_stocktake_items')
@@ -544,7 +547,7 @@ export default function Inventory({
   useEffect(() => {
     void loadStocktakes()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [business.id, user?.id, selectedLocationId])
+  }, [business.id, user?.id, selectedLocationId, stocktakeHistoryLimit])
 
   useEffect(() => {
     void loadStocktakeItems(selectedStocktakeId)
@@ -1228,6 +1231,13 @@ export default function Inventory({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {hasMoreStocktakes && (
+            <div className="catalogue-dialog-actions">
+              <button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setStocktakeHistoryLimit(current => current + 30)}>
+                Load older stocktakes
+              </button>
             </div>
           )}
         </div>

@@ -595,8 +595,17 @@ export default function Inventory({
   const totalValueMinor = stocks.reduce(
     (total, stock) =>
       total +
-      Number(stock.quantity_on_hand) *
-      Number(stock.average_unit_cost_minor ?? 0),
+      (stock.average_unit_cost_minor === null
+        ? 0
+        : Number(stock.quantity_on_hand) * Number(stock.average_unit_cost_minor)),
+    0,
+  )
+
+  const uncostedStocks = stocks.filter(
+    stock => Number(stock.quantity_on_hand) > 0 && stock.average_unit_cost_minor === null,
+  )
+  const uncostedStockUnits = uncostedStocks.reduce(
+    (total, stock) => total + Number(stock.quantity_on_hand),
     0,
   )
 
@@ -820,10 +829,22 @@ export default function Inventory({
         </div>
 
         <div>
-          <span>Estimated stock value</span>
+          <span>Estimated stock value (costed)</span>
           <strong>{formatMoney(totalValueMinor, business.currency_code)}</strong>
         </div>
+
+        <div>
+          <span>Stock missing unit cost</span>
+          <strong>{formatQuantity(uncostedStockUnits)} units · {uncostedStocks.length} products</strong>
+        </div>
       </div>
+
+      {uncostedStocks.length > 0 && (
+        <div className="catalogue-notice">
+          <Settings2 size={16} />
+          Valuation is incomplete: {uncostedStocks.length} stocked product{uncostedStocks.length === 1 ? '' : 's'} ({formatQuantity(uncostedStockUnits)} units) have no recorded average unit cost. Their value is excluded until a cost is recorded through a stock receipt or adjustment.
+        </div>
+      )}
 
       {notice && (
         <div className="catalogue-notice">
@@ -951,9 +972,11 @@ export default function Inventory({
                       </td>
 
                       <td className="catalogue-price">
-                        {stock
-                          ? formatMoney(value, business.currency_code)
-                          : '—'}
+                        {!stock
+                          ? '—'
+                          : stock.average_unit_cost_minor === null
+                            ? 'Cost missing'
+                            : formatMoney(value, business.currency_code)}
                       </td>
 
                       <td>

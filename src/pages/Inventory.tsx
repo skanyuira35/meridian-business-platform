@@ -242,6 +242,7 @@ export default function Inventory({
   const [selectedStocktakeId, setSelectedStocktakeId] = useState('')
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([])
   const [stocktakeCounts, setStocktakeCounts] = useState<Record<string, string>>({})
+  const [stocktakeCountNotes, setStocktakeCountNotes] = useState<Record<string, string>>({})
   const [stocktakeNote, setStocktakeNote] = useState('')
   const [stocktakeLoading, setStocktakeLoading] = useState(false)
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
@@ -428,6 +429,7 @@ export default function Inventory({
     if (!supabase || !stocktakeId) {
       setStocktakeItems([])
       setStocktakeCounts({})
+      setStocktakeCountNotes({})
       return
     }
     setStocktakeLoading(true)
@@ -448,6 +450,7 @@ export default function Inventory({
       item.id,
       item.counted_quantity === null ? '' : String(item.counted_quantity),
     ])))
+    setStocktakeCountNotes(Object.fromEntries(items.map(item => [item.id, item.notes ?? ''])) )
     setStocktakeLoading(false)
   }
 
@@ -487,7 +490,7 @@ export default function Inventory({
       p_stocktake_id: selectedStocktakeId,
       p_item_id: item.id,
       p_counted_quantity: value,
-      p_note: null,
+      p_note: stocktakeCountNotes[item.id]?.trim() || null,
     })
     if (rpcError) {
       setError(rpcError.message)
@@ -710,6 +713,11 @@ export default function Inventory({
       !stockForm.unit_cost.trim()
     ) {
       setError('Enter the unit cost for opening stock.')
+      return
+    }
+
+    if (['adjustment_in', 'adjustment_out'].includes(stockForm.movement_type) && !stockForm.notes.trim()) {
+      setError('Enter a reason for every manual stock adjustment.')
       return
     }
 
@@ -1149,7 +1157,7 @@ export default function Inventory({
             <>
               <div className="catalogue-table-wrap">
                 <table className="catalogue-table">
-                  <thead><tr><th>Product</th><th>Recorded quantity</th><th>Physical count</th><th>Variance</th><th>Action</th></tr></thead>
+                  <thead><tr><th>Product</th><th>Recorded quantity</th><th>Physical count</th><th>Variance</th><th>Count note</th><th>Action</th></tr></thead>
                   <tbody>
                     {stocktakeItems.map(item => {
                       const product = products.find(row => row.id === item.catalog_item_id)
@@ -1165,6 +1173,7 @@ export default function Inventory({
                             ) : item.counted_quantity === null ? 'Not counted' : formatQuantity(item.counted_quantity)}
                           </td>
                           <td>{variance === null ? '—' : <span className={variance === 0 ? 'catalogue-status active' : 'catalogue-status inventory-low'}>{variance > 0 ? '+' : ''}{formatQuantity(variance)}</span>}</td>
+                          <td>{isDraft && canManage ? <input value={stocktakeCountNotes[item.id] ?? ''} maxLength={1000} placeholder="Optional count note" aria-label={`Count note for ${product?.name ?? 'product'}`} onChange={event => setStocktakeCountNotes(current => ({ ...current, [item.id]: event.target.value }))} /> : item.notes || '—'}</td>
                           <td>{isDraft && canManage ? <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving || !stocktakeCounts[item.id]?.trim()} onClick={() => void saveStocktakeCount(item)}>Save count</button> : item.counted_at ? new Date(item.counted_at).toLocaleString() : '—'}</td>
                         </tr>
                       )
@@ -1196,7 +1205,7 @@ export default function Inventory({
           <div className="catalogue-section-heading">
             <div>
               <h2><ClipboardList size={17} /> Stocktake history</h2>
-              <p>Review previous physical counts, completion status and recorded quantity differences for this location.</p>
+              <p>Review previous physical counts, completion status, variance quantities and estimated cost impact for this location.</p>
             </div>
           </div>
           {stocktakeHistory.length === 0 ? (
@@ -1536,7 +1545,7 @@ export default function Inventory({
               )}
 
               <label>
-                Notes
+                {['adjustment_in', 'adjustment_out'].includes(stockForm.movement_type) ? 'Adjustment reason (required)' : 'Notes'}
                 <textarea
                   value={stockForm.notes}
                   onChange={(event) =>

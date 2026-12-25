@@ -854,6 +854,8 @@ export default function Inventory({
       countedCount: counted.length,
       surplusUnits: counted.reduce((sum, item) => sum + Math.max(0, Number(item.variance_quantity ?? 0)), 0),
       shortageUnits: counted.reduce((sum, item) => sum + Math.max(0, -Number(item.variance_quantity ?? 0)), 0),
+      varianceValueMinor: counted.reduce((sum, item) => sum + Math.abs(Number(item.variance_quantity ?? 0)) * Number(item.average_unit_cost_minor ?? 0), 0),
+      uncostedVarianceLines: counted.filter(item => Number(item.variance_quantity ?? 0) !== 0 && item.average_unit_cost_minor === null).length,
     }
   })
 
@@ -1216,7 +1218,7 @@ export default function Inventory({
           ) : (
             <div className="catalogue-table-wrap">
               <table className="catalogue-table">
-                <thead><tr><th>Stocktake</th><th>Status</th><th>Started</th><th>Products counted</th><th>Surplus</th><th>Shortage</th><th>Notes</th></tr></thead>
+                <thead><tr><th>Stocktake</th><th>Status</th><th>Started</th><th>Products counted</th><th>Surplus</th><th>Shortage</th><th>Estimated variance value</th><th>Uncosted lines</th><th>Notes</th></tr></thead>
                 <tbody>
                   {stocktakeHistory.map(session => (
                     <tr key={session.id}>
@@ -1226,6 +1228,8 @@ export default function Inventory({
                       <td>{session.countedCount} / {session.productCount}</td>
                       <td>{formatQuantity(session.surplusUnits)}</td>
                       <td>{formatQuantity(session.shortageUnits)}</td>
+                      <td>{formatMoney(session.varianceValueMinor, business.currency_code)}</td>
+                      <td>{session.uncostedVarianceLines}</td>
                       <td>{session.notes || '—'}</td>
                     </tr>
                   ))}

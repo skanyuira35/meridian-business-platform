@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Boxes,
   Check,
+  ClipboardList,
   Clock3,
   Plus,
   RefreshCw,
@@ -98,6 +99,26 @@ interface NonSellableStock {
   resolution_note: string | null
   received_at: string
   resolved_at: string | null
+}
+
+interface Stocktake {
+  id: string
+  stocktake_number: string
+  status: 'draft' | 'completed' | 'cancelled'
+  notes: string | null
+  created_at: string
+  completed_at: string | null
+}
+
+interface StocktakeItem {
+  id: string
+  catalog_item_id: string
+  quantity_snapshot: string | number
+  average_unit_cost_minor: string | number | null
+  counted_quantity: string | number | null
+  variance_quantity: string | number | null
+  notes: string | null
+  counted_at: string | null
 }
 
 interface StockForm {
@@ -215,6 +236,12 @@ export default function Inventory({
   const [returnHistory, setReturnHistory] = useState<InventoryReturn[]>([])
   const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
   const [nonSellableStock, setNonSellableStock] = useState<NonSellableStock[]>([])
+  const [stocktakes, setStocktakes] = useState<Stocktake[]>([])
+  const [selectedStocktakeId, setSelectedStocktakeId] = useState('')
+  const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([])
+  const [stocktakeCounts, setStocktakeCounts] = useState<Record<string, string>>({})
+  const [stocktakeNote, setStocktakeNote] = useState('')
+  const [stocktakeLoading, setStocktakeLoading] = useState(false)
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
   const [selectedReturn, setSelectedReturn] = useState<InventoryReturn | null>(null)
   const [role, setRole] = useState('')
@@ -354,6 +381,136 @@ export default function Inventory({
     // Reload when the active business or signed-in user changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [business.id, user?.id, selectedLocationId])
+
+  async function loadStocktakes() {
+    if (!supabase || !selectedLocationId) {
+      setStocktakes([])
+      setSelectedStocktakeId('')
+      setStocktakeItems([])
+      return
+    }
+    const { data, error: stocktakeError } = await supabase
+      .from('location_stocktakes')
+      .select('id,stocktake_number,status,notes,created_at,completed_at')
+      .eq('business_id', business.id)
+      .eq('location_id', selectedLocationId)
+      .order('created_at', { ascending: false })
+      .limit(30)
+    if (stocktakeError) {
+      setError(stocktakeError.message)
+      return
+    }
+    const records = (data ?? []) as Stocktake[]
+    setStocktakes(records)
+    setSelectedStocktakeId(current => records.some(item => item.id === current)
+      ? current
+      : (records.find(item => item.status === 'draft') ?? records[0])?.id ?? '')
+  }
+
+  async function loadStocktakeItems(stocktakeId: string) {
+    if (!supabase || !stocktakeId) {
+      setStocktakeItems([])
+      setStocktakeCounts({})
+      return
+    }
+    setStocktakeLoading(true)
+    const { data, error: itemsError } = await supabase
+      .from('location_stocktake_items')
+      .select('id,catalog_item_id,quantity_snapshot,average_unit_cost_minor,counted_quantity,variance_quantity,notes,counted_at')
+      .eq('business_id', business.id)
+      .eq('stocktake_id', stocktakeId)
+      .order('catalog_item_id', { ascending: true })
+    if (itemsError) {
+      setError(itemsError.message)
+      setStocktakeLoading(false)
+      return
+    }
+    const items = (data ?? []) as StocktakeItem[]
+    setStocktakeItems(items)
+    setStocktakeCounts(Object.fromEntries(items.map(item => [
+      item.id,
+      item.counted_quantity === null ? '' : String(item.counted_quantity),
+    ])))
+    setStocktakeLoading(false)
+  }
+
+  async function createStocktake() {
+    if (!supabase || !selectedLocationId) return
+    setSaving(true)
+    setError('')
+    const { data, error: rpcError } = await supabase.rpc('create_location_stocktake', {
+      p_business_id: business.id,
+      p_location_id: selectedLocationId,
+      p_notes: stocktakeNote.trim() || null,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setStocktakeNote('')
+    setSelectedStocktakeId(String(data))
+    setNotice('Physical stocktake started. Count every listed product, including zero quantities.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(String(data))
+  }
+
+  async function saveStocktakeCount(item: StocktakeItem) {
+    if (!supabase || !selectedStocktakeId) return
+    const value = stocktakeCounts[item.id]?.trim() ?? ''
+    if (!/^\\d+(\\.\\d{1,4})?$/.test(value) || Number(value) < 0) {
+      setError('Enter a physical count of zero or greater, using up to four decimal places.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('set_location_stocktake_count', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+      p_item_id: item.id,
+      p_counted_quantity: value,
+      p_note: null,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Physical count saved.')
+    setSaving(false)
+    await loadStocktakeItems(selectedStocktakeId)
+  }
+
+  async function completeStocktake() {
+    if (!supabase || !selectedStocktakeId) return
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('complete_location_stocktake', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Stocktake completed. All count variances have been recorded in the inventory movement ledger.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(selectedStocktakeId)
+    await loadData()
+  }
+
+  useEffect(() => {
+    void loadStocktakes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [business.id, user?.id, selectedLocationId])
+
+  useEffect(() => {
+    void loadStocktakeItems(selectedStocktakeId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [business.id, selectedStocktakeId])
 
   const stockByProduct = useMemo(
     () => new Map(stocks.map((stock) => [
@@ -833,6 +990,88 @@ export default function Inventory({
       </section>
 
       
+      <section className="catalogue-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading">
+            <div>
+              <h2><ClipboardList size={17} /> Physical stocktake &amp; reconciliation</h2>
+              <p>Count products at this location, compare physical quantities with SKM records, then apply approved variances to the stock ledger.</p>
+            </div>
+            {canManage && (
+              <button type="button" className="catalogue-button catalogue-button-primary" onClick={() => void createStocktake()} disabled={saving || stocktakes.some(item => item.status === 'draft')}>
+                <Plus size={15} /> Start stocktake
+              </button>
+            )}
+          </div>
+          {canManage && (
+            <label className="catalogue-field">
+              Stocktake note (optional)
+              <input value={stocktakeNote} onChange={event => setStocktakeNote(event.target.value)} maxLength={2000} placeholder="e.g. End-of-month physical count" />
+            </label>
+          )}
+          {stocktakes.length > 0 && (
+            <div className="catalogue-toolbar">
+              <label className="catalogue-search">
+                <ClipboardList size={16} />
+                <select value={selectedStocktakeId} onChange={event => setSelectedStocktakeId(event.target.value)}>
+                  {stocktakes.map(item => <option key={item.id} value={item.id}>{item.stocktake_number} · {item.status}</option>)}
+                </select>
+              </label>
+              <span className="catalogue-status">{stocktakes.find(item => item.id === selectedStocktakeId)?.status ?? ''}</span>
+            </div>
+          )}
+          {stocktakes.length === 0 ? (
+            <div className="catalogue-empty">
+              <strong>No stocktakes at this location yet</strong>
+              <p>Start a stocktake to capture a snapshot of every physical product assigned to this location.</p>
+            </div>
+          ) : stocktakeLoading ? (
+            <div className="catalogue-empty">Loading stocktake lines…</div>
+          ) : stocktakeItems.length === 0 ? (
+            <div className="catalogue-empty">This stocktake has no product lines.</div>
+          ) : (
+            <>
+              <div className="catalogue-table-wrap">
+                <table className="catalogue-table">
+                  <thead><tr><th>Product</th><th>Recorded quantity</th><th>Physical count</th><th>Variance</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {stocktakeItems.map(item => {
+                      const product = products.find(row => row.id === item.catalog_item_id)
+                      const variance = item.variance_quantity === null ? null : Number(item.variance_quantity)
+                      const isDraft = stocktakes.find(row => row.id === selectedStocktakeId)?.status === 'draft'
+                      return (
+                        <tr key={item.id}>
+                          <td><strong>{product?.name ?? 'Unknown product'}</strong><small>{product?.sku ? `SKU: ${product.sku}` : product?.unit_label ?? ''}</small></td>
+                          <td>{formatQuantity(item.quantity_snapshot)} {product?.unit_label ?? ''}</td>
+                          <td>
+                            {isDraft && canManage ? (
+                              <input type="number" min="0" step="0.0001" value={stocktakeCounts[item.id] ?? ''} onChange={event => setStocktakeCounts(current => ({ ...current, [item.id]: event.target.value }))} aria-label={`Physical count for ${product?.name ?? 'product'}`} />
+                            ) : item.counted_quantity === null ? 'Not counted' : formatQuantity(item.counted_quantity)}
+                          </td>
+                          <td>{variance === null ? '—' : <span className={variance === 0 ? 'catalogue-status active' : 'catalogue-status inventory-low'}>{variance > 0 ? '+' : ''}{formatQuantity(variance)}</span>}</td>
+                          <td>{isDraft && canManage ? <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving || !stocktakeCounts[item.id]?.trim()} onClick={() => void saveStocktakeCount(item)}>Save count</button> : item.counted_at ? new Date(item.counted_at).toLocaleString() : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'draft' && canManage && (
+                <div className="catalogue-dialog-actions">
+                  <span>{stocktakeItems.filter(item => item.counted_quantity !== null).length} of {stocktakeItems.length} products counted</span>
+                  <button type="button" className="catalogue-button catalogue-button-primary" disabled={saving || stocktakeItems.length === 0 || stocktakeItems.some(item => item.counted_quantity === null)} onClick={() => void completeStocktake()}>
+                    {saving ? 'Processing…' : 'Complete & reconcile stocktake'}
+                  </button>
+                </div>
+              )}
+              {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'completed' && (
+                <p className="page-subtitle">Completed {new Date(stocktakes.find(item => item.id === selectedStocktakeId)?.completed_at ?? '').toLocaleString()}. Variances are included in stock movement history.</p>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
       <section className="catalogue-panel">
         <div className="category-panel">
           <div className="catalogue-section-heading">

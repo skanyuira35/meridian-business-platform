@@ -482,6 +482,25 @@ export default function Inventory({
     await loadStocktakeItems(selectedStocktakeId)
   }
 
+  async function cancelStocktake() {
+    if (!supabase || !selectedStocktakeId) return
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('cancel_location_stocktake', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Draft stocktake cancelled. You can start a fresh count at this location.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(selectedStocktakeId)
+  }
+
   async function completeStocktake() {
     if (!supabase || !selectedStocktakeId) return
     setSaving(true)
@@ -1059,9 +1078,12 @@ export default function Inventory({
               {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'draft' && canManage && (
                 <div className="catalogue-dialog-actions">
                   <span>{stocktakeItems.filter(item => item.counted_quantity !== null).length} of {stocktakeItems.length} products counted</span>
-                  <button type="button" className="catalogue-button catalogue-button-primary" disabled={saving || stocktakeItems.length === 0 || stocktakeItems.some(item => item.counted_quantity === null)} onClick={() => void completeStocktake()}>
-                    {saving ? 'Processing…' : 'Complete & reconcile stocktake'}
-                  </button>
+                  <div className="catalogue-actions">
+                    <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving} onClick={() => void cancelStocktake()}>Cancel draft</button>
+                    <button type="button" className="catalogue-button catalogue-button-primary" disabled={saving || stocktakeItems.length === 0 || stocktakeItems.some(item => item.counted_quantity === null)} onClick={() => void completeStocktake()}>
+                      {saving ? 'Processing…' : 'Complete & reconcile stocktake'}
+                    </button>
+                  </div>
                 </div>
               )}
               {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'completed' && (

@@ -112,6 +112,7 @@ interface Stocktake {
 
 interface StocktakeItem {
   id: string
+  stocktake_id?: string
   catalog_item_id: string
   quantity_snapshot: string | number
   average_unit_cost_minor: string | number | null
@@ -237,6 +238,7 @@ export default function Inventory({
   const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
   const [nonSellableStock, setNonSellableStock] = useState<NonSellableStock[]>([])
   const [stocktakes, setStocktakes] = useState<Stocktake[]>([])
+  const [stocktakeHistoryItems, setStocktakeHistoryItems] = useState<StocktakeItem[]>([])
   const [selectedStocktakeId, setSelectedStocktakeId] = useState('')
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([])
   const [stocktakeCounts, setStocktakeCounts] = useState<Record<string, string>>({})
@@ -402,6 +404,21 @@ export default function Inventory({
     }
     const records = (data ?? []) as Stocktake[]
     setStocktakes(records)
+    if (records.length) {
+      const { data: historyLines, error: historyError } = await supabase
+        .from('location_stocktake_items')
+        .select('stocktake_id,catalog_item_id,quantity_snapshot,average_unit_cost_minor,counted_quantity,variance_quantity')
+        .eq('business_id', business.id)
+        .in('stocktake_id', records.map(item => item.id))
+      if (historyError) {
+        setError(historyError.message)
+        setStocktakeHistoryItems([])
+      } else {
+        setStocktakeHistoryItems((historyLines ?? []) as StocktakeItem[])
+      }
+    } else {
+      setStocktakeHistoryItems([])
+    }
     setSelectedStocktakeId(current => records.some(item => item.id === current)
       ? current
       : (records.find(item => item.status === 'draft') ?? records[0])?.id ?? '')
@@ -608,6 +625,16 @@ export default function Inventory({
     (total, stock) => total + Number(stock.quantity_on_hand),
     0,
   )
+  const activeNonSellable = nonSellableStock.filter(
+    item => item.status === 'quarantined' || item.status === 'damaged',
+  )
+  const nonSellableValueMinor = activeNonSellable.reduce(
+    (total, item) => total + Number(item.quantity) * Number(item.unit_cost_minor ?? 0),
+    0,
+  )
+  const nonSellableUncostedUnits = activeNonSellable
+    .filter(item => item.unit_cost_minor === null)
+    .reduce((total, item) => total + Number(item.quantity), 0)
 
   function openMovement(product: Product) {
     const stock = stockByProduct.get(product.id)
@@ -789,6 +816,35 @@ export default function Inventory({
   }
 
   const recentMovements = movements.slice(0, 12)
+  const selectedStocktake = stocktakes.find(item => item.id === selectedStocktakeId) ?? null
+  const selectedStocktakeLines = stocktakeHistoryItems.filter(item => item.stocktake_id === selectedStocktakeId)
+  const countedStocktakeLines = selectedStocktakeLines.filter(item => item.counted_quantity !== null)
+  const stocktakeSurplusUnits = countedStocktakeLines.reduce(
+    (total, item) => total + Math.max(0, Number(item.variance_quantity ?? 0)),
+    0,
+  )
+  const stocktakeShortageUnits = countedStocktakeLines.reduce(
+    (total, item) => total + Math.max(0, -Number(item.variance_quantity ?? 0)),
+    0,
+  )
+  const stocktakeVarianceValueMinor = countedStocktakeLines.reduce(
+    (total, item) => total + Math.abs(Number(item.variance_quantity ?? 0)) * Number(item.average_unit_cost_minor ?? 0),
+    0,
+  )
+  const stocktakeUncostedVarianceLines = countedStocktakeLines.filter(
+    item => Number(item.variance_quantity ?? 0) !== 0 && item.average_unit_cost_minor === null,
+  ).length
+  const stocktakeHistory = stocktakes.map(session => {
+    const lines = stocktakeHistoryItems.filter(item => item.stocktake_id === session.id)
+    const counted = lines.filter(item => item.counted_quantity !== null)
+    return {
+      ...session,
+      productCount: lines.length,
+      countedCount: counted.length,
+      surplusUnits: counted.reduce((sum, item) => sum + Math.max(0, Number(item.variance_quantity ?? 0)), 0),
+      shortageUnits: counted.reduce((sum, item) => sum + Math.max(0, -Number(item.variance_quantity ?? 0)), 0),
+    }
+  })
 
   return (
     <div className="catalogue-page inventory-page">
@@ -836,6 +892,12 @@ export default function Inventory({
         <div>
           <span>Stock missing unit cost</span>
           <strong>{formatQuantity(uncostedStockUnits)} units · {uncostedStocks.length} products</strong>
+        </div>
+
+        <div>
+          <span>Damaged &amp; quarantined value</span>
+          <strong>{formatMoney(nonSellableValueMinor, business.currency_code)}</strong>
+          {nonSellableUncostedUnits > 0 && <small>{formatQuantity(nonSellableUncostedUnits)} units missing cost</small>}
         </div>
       </div>
 
@@ -1051,6 +1113,18 @@ export default function Inventory({
               <input value={stocktakeNote} onChange={event => setStocktakeNote(event.target.value)} maxLength={2000} placeholder="e.g. End-of-month physical count" />
             </label>
           )}
+          {selectedStocktake && (
+            <div className="catalogue-summary">
+              <div><span>Products in count</span><strong>{selectedStocktakeLines.length}</strong></div>
+              <div><span>Counted</span><strong>{countedStocktakeLines.length} / {selectedStocktakeLines.length}</strong></div>
+              <div><span>Surplus units</span><strong>{formatQuantity(stocktakeSurplusUnits)}</strong></div>
+              <div><span>Shortage units</span><strong>{formatQuantity(stocktakeShortageUnits)}</strong></div>
+              <div><span>Estimated variance value</span><strong>{formatMoney(stocktakeVarianceValueMinor, business.currency_code)}</strong></div>
+            </div>
+          )}
+          {selectedStocktake && stocktakeUncostedVarianceLines > 0 && (
+            <p className="page-subtitle">{stocktakeUncostedVarianceLines} variance line(s) have no snapshot unit cost, so their value is excluded from this estimate.</p>
+          )}
           {stocktakes.length > 0 && (
             <div className="catalogue-toolbar">
               <label className="catalogue-search">
@@ -1113,6 +1187,39 @@ export default function Inventory({
                 <p className="page-subtitle">Completed {new Date(stocktakes.find(item => item.id === selectedStocktakeId)?.completed_at ?? '').toLocaleString()}. Variances are included in stock movement history.</p>
               )}
             </>
+          )}
+        </div>
+      </section>
+
+      <section className="catalogue-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading">
+            <div>
+              <h2><ClipboardList size={17} /> Stocktake history</h2>
+              <p>Review previous physical counts, completion status and recorded quantity differences for this location.</p>
+            </div>
+          </div>
+          {stocktakeHistory.length === 0 ? (
+            <div className="catalogue-empty">Completed and cancelled stocktakes will appear here.</div>
+          ) : (
+            <div className="catalogue-table-wrap">
+              <table className="catalogue-table">
+                <thead><tr><th>Stocktake</th><th>Status</th><th>Started</th><th>Products counted</th><th>Surplus</th><th>Shortage</th><th>Notes</th></tr></thead>
+                <tbody>
+                  {stocktakeHistory.map(session => (
+                    <tr key={session.id}>
+                      <td><button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setSelectedStocktakeId(session.id)}>{session.stocktake_number}</button></td>
+                      <td><span className={session.status === 'completed' ? 'catalogue-status active' : 'catalogue-status'}>{session.status}</span></td>
+                      <td>{new Date(session.created_at).toLocaleString()}</td>
+                      <td>{session.countedCount} / {session.productCount}</td>
+                      <td>{formatQuantity(session.surplusUnits)}</td>
+                      <td>{formatQuantity(session.shortageUnits)}</td>
+                      <td>{session.notes || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </section>

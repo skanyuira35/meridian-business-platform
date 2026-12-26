@@ -1107,9 +1107,9 @@ export default function Inventory({
       </section>
 
       
-      <section className="catalogue-panel">
+      <section className="catalogue-panel stocktake-panel">
         <div className="category-panel">
-          <div className="catalogue-section-heading">
+          <div className="catalogue-section-heading stocktake-heading">
             <div>
               <h2><ClipboardList size={17} /> Physical stocktake &amp; reconciliation</h2>
               <p>Count products at this location, compare physical quantities with SKM records, then apply approved variances to the stock ledger.</p>
@@ -1160,7 +1160,7 @@ export default function Inventory({
             <div className="catalogue-empty">This stocktake has no product lines.</div>
           ) : (
             <>
-              <div className="catalogue-table-wrap">
+              <div className="catalogue-table-wrap stocktake-table-wrap">
                 <table className="catalogue-table">
                   <thead><tr><th>Product</th><th>Recorded quantity</th><th>Physical count</th><th>Variance</th><th>Count note</th><th>Action</th></tr></thead>
                   <tbody>
@@ -1187,9 +1187,9 @@ export default function Inventory({
                 </table>
               </div>
               {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'draft' && canManage && (
-                <div className="catalogue-dialog-actions">
+                <div className="catalogue-dialog-actions stocktake-footer-actions">
                   <span>{stocktakeItems.filter(item => item.counted_quantity !== null).length} of {stocktakeItems.length} products counted</span>
-                  <div className="catalogue-actions">
+                  <div className="catalogue-actions stocktake-action-buttons">
                     <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving} onClick={() => void cancelStocktake()}>Cancel draft</button>
                     <button type="button" className="catalogue-button catalogue-button-primary" disabled={saving || stocktakeItems.length === 0 || stocktakeItems.some(item => item.counted_quantity === null)} onClick={() => void completeStocktake()}>
                       {saving ? 'Processing…' : 'Complete & reconcile stocktake'}

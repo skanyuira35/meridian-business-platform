@@ -482,7 +482,7 @@ export default function Inventory({
   async function saveStocktakeCount(item: StocktakeItem) {
     if (!supabase || !selectedStocktakeId) return
     const value = stocktakeCounts[item.id]?.trim() ?? ''
-    if (!/^\\d+(\\.\\d{1,4})?$/.test(value) || Number(value) < 0) {
+    if (!/^\d+(\.\d{1,4})?$/.test(value) || Number(value) < 0) {
       setError('Enter a physical count of zero or greater, using up to four decimal places.')
       return
     }

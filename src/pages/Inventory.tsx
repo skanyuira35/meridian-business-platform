@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Boxes,
   Check,
+  ClipboardList,
   Clock3,
   Plus,
   RefreshCw,
@@ -98,6 +99,27 @@ interface NonSellableStock {
   resolution_note: string | null
   received_at: string
   resolved_at: string | null
+}
+
+interface Stocktake {
+  id: string
+  stocktake_number: string
+  status: 'draft' | 'completed' | 'cancelled'
+  notes: string | null
+  created_at: string
+  completed_at: string | null
+}
+
+interface StocktakeItem {
+  id: string
+  stocktake_id?: string
+  catalog_item_id: string
+  quantity_snapshot: string | number
+  average_unit_cost_minor: string | number | null
+  counted_quantity: string | number | null
+  variance_quantity: string | number | null
+  notes: string | null
+  counted_at: string | null
 }
 
 interface StockForm {
@@ -215,6 +237,16 @@ export default function Inventory({
   const [returnHistory, setReturnHistory] = useState<InventoryReturn[]>([])
   const [returnHistoryLines, setReturnHistoryLines] = useState<InventoryReturnLine[]>([])
   const [nonSellableStock, setNonSellableStock] = useState<NonSellableStock[]>([])
+  const [stocktakes, setStocktakes] = useState<Stocktake[]>([])
+  const [stocktakeHistoryLimit, setStocktakeHistoryLimit] = useState(30)
+  const [hasMoreStocktakes, setHasMoreStocktakes] = useState(false)
+  const [stocktakeHistoryItems, setStocktakeHistoryItems] = useState<StocktakeItem[]>([])
+  const [selectedStocktakeId, setSelectedStocktakeId] = useState('')
+  const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([])
+  const [stocktakeCounts, setStocktakeCounts] = useState<Record<string, string>>({})
+  const [stocktakeCountNotes, setStocktakeCountNotes] = useState<Record<string, string>>({})
+  const [stocktakeNote, setStocktakeNote] = useState('')
+  const [stocktakeLoading, setStocktakeLoading] = useState(false)
   const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({})
   const [selectedReturn, setSelectedReturn] = useState<InventoryReturn | null>(null)
   const [role, setRole] = useState('')
@@ -355,6 +387,173 @@ export default function Inventory({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [business.id, user?.id, selectedLocationId])
 
+  async function loadStocktakes() {
+    if (!supabase || !selectedLocationId) {
+      setStocktakes([])
+      setSelectedStocktakeId('')
+      setStocktakeItems([])
+      return
+    }
+    const { data, error: stocktakeError } = await supabase
+      .from('location_stocktakes')
+      .select('id,stocktake_number,status,notes,created_at,completed_at')
+      .eq('business_id', business.id)
+      .eq('location_id', selectedLocationId)
+      .order('created_at', { ascending: false })
+      .limit(stocktakeHistoryLimit)
+    if (stocktakeError) {
+      setError(stocktakeError.message)
+      return
+    }
+    const records = (data ?? []) as Stocktake[]
+    setStocktakes(records)
+    setHasMoreStocktakes(records.length === stocktakeHistoryLimit)
+    if (records.length) {
+      const { data: historyLines, error: historyError } = await supabase
+        .from('location_stocktake_items')
+        .select('stocktake_id,catalog_item_id,quantity_snapshot,average_unit_cost_minor,counted_quantity,variance_quantity')
+        .eq('business_id', business.id)
+        .in('stocktake_id', records.map(item => item.id))
+      if (historyError) {
+        setError(historyError.message)
+        setStocktakeHistoryItems([])
+      } else {
+        setStocktakeHistoryItems((historyLines ?? []) as StocktakeItem[])
+      }
+    } else {
+      setStocktakeHistoryItems([])
+    }
+    setSelectedStocktakeId(current => records.some(item => item.id === current)
+      ? current
+      : (records.find(item => item.status === 'draft') ?? records[0])?.id ?? '')
+  }
+
+  async function loadStocktakeItems(stocktakeId: string) {
+    if (!supabase || !stocktakeId) {
+      setStocktakeItems([])
+      setStocktakeCounts({})
+      setStocktakeCountNotes({})
+      return
+    }
+    setStocktakeLoading(true)
+    const { data, error: itemsError } = await supabase
+      .from('location_stocktake_items')
+      .select('id,catalog_item_id,quantity_snapshot,average_unit_cost_minor,counted_quantity,variance_quantity,notes,counted_at')
+      .eq('business_id', business.id)
+      .eq('stocktake_id', stocktakeId)
+      .order('catalog_item_id', { ascending: true })
+    if (itemsError) {
+      setError(itemsError.message)
+      setStocktakeLoading(false)
+      return
+    }
+    const items = (data ?? []) as StocktakeItem[]
+    setStocktakeItems(items)
+    setStocktakeCounts(Object.fromEntries(items.map(item => [
+      item.id,
+      item.counted_quantity === null ? '' : String(item.counted_quantity),
+    ])))
+    setStocktakeCountNotes(Object.fromEntries(items.map(item => [item.id, item.notes ?? ''])) )
+    setStocktakeLoading(false)
+  }
+
+  async function createStocktake() {
+    if (!supabase || !selectedLocationId) return
+    setSaving(true)
+    setError('')
+    const { data, error: rpcError } = await supabase.rpc('create_location_stocktake', {
+      p_business_id: business.id,
+      p_location_id: selectedLocationId,
+      p_notes: stocktakeNote.trim() || null,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setStocktakeNote('')
+    setSelectedStocktakeId(String(data))
+    setNotice('Physical stocktake started. Count every listed product, including zero quantities.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(String(data))
+  }
+
+  async function saveStocktakeCount(item: StocktakeItem) {
+    if (!supabase || !selectedStocktakeId) return
+    const value = stocktakeCounts[item.id]?.trim() ?? ''
+    if (!/^\d+(\.\d{1,4})?$/.test(value) || Number(value) < 0) {
+      setError('Enter a physical count of zero or greater, using up to four decimal places.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('set_location_stocktake_count', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+      p_item_id: item.id,
+      p_counted_quantity: value,
+      p_note: stocktakeCountNotes[item.id]?.trim() || null,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Physical count saved.')
+    setSaving(false)
+    await loadStocktakeItems(selectedStocktakeId)
+  }
+
+  async function cancelStocktake() {
+    if (!supabase || !selectedStocktakeId) return
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('cancel_location_stocktake', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Draft stocktake cancelled. You can start a fresh count at this location.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(selectedStocktakeId)
+  }
+
+  async function completeStocktake() {
+    if (!supabase || !selectedStocktakeId) return
+    setSaving(true)
+    setError('')
+    const { error: rpcError } = await supabase.rpc('complete_location_stocktake', {
+      p_business_id: business.id,
+      p_stocktake_id: selectedStocktakeId,
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setSaving(false)
+      return
+    }
+    setNotice('Stocktake completed. All count variances have been recorded in the inventory movement ledger.')
+    setSaving(false)
+    await loadStocktakes()
+    await loadStocktakeItems(selectedStocktakeId)
+    await loadData()
+  }
+
+  useEffect(() => {
+    void loadStocktakes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [business.id, user?.id, selectedLocationId, stocktakeHistoryLimit])
+
+  useEffect(() => {
+    void loadStocktakeItems(selectedStocktakeId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [business.id, selectedStocktakeId])
+
   const stockByProduct = useMemo(
     () => new Map(stocks.map((stock) => [
       stock.catalog_item_id,
@@ -419,10 +618,29 @@ export default function Inventory({
   const totalValueMinor = stocks.reduce(
     (total, stock) =>
       total +
-      Number(stock.quantity_on_hand) *
-      Number(stock.average_unit_cost_minor ?? 0),
+      (stock.average_unit_cost_minor === null
+        ? 0
+        : Number(stock.quantity_on_hand) * Number(stock.average_unit_cost_minor)),
     0,
   )
+
+  const uncostedStocks = stocks.filter(
+    stock => Number(stock.quantity_on_hand) > 0 && stock.average_unit_cost_minor === null,
+  )
+  const uncostedStockUnits = uncostedStocks.reduce(
+    (total, stock) => total + Number(stock.quantity_on_hand),
+    0,
+  )
+  const activeNonSellable = nonSellableStock.filter(
+    item => item.status === 'quarantined' || item.status === 'damaged',
+  )
+  const nonSellableValueMinor = activeNonSellable.reduce(
+    (total, item) => total + Number(item.quantity) * Number(item.unit_cost_minor ?? 0),
+    0,
+  )
+  const nonSellableUncostedUnits = activeNonSellable
+    .filter(item => item.unit_cost_minor === null)
+    .reduce((total, item) => total + Number(item.quantity), 0)
 
   function openMovement(product: Product) {
     const stock = stockByProduct.get(product.id)
@@ -498,6 +716,11 @@ export default function Inventory({
       !stockForm.unit_cost.trim()
     ) {
       setError('Enter the unit cost for opening stock.')
+      return
+    }
+
+    if (['adjustment_in', 'adjustment_out'].includes(stockForm.movement_type) && !stockForm.notes.trim()) {
+      setError('Enter a reason for every manual stock adjustment.')
       return
     }
 
@@ -604,6 +827,37 @@ export default function Inventory({
   }
 
   const recentMovements = movements.slice(0, 12)
+  const selectedStocktake = stocktakes.find(item => item.id === selectedStocktakeId) ?? null
+  const selectedStocktakeLines = stocktakeHistoryItems.filter(item => item.stocktake_id === selectedStocktakeId)
+  const countedStocktakeLines = selectedStocktakeLines.filter(item => item.counted_quantity !== null)
+  const stocktakeSurplusUnits = countedStocktakeLines.reduce(
+    (total, item) => total + Math.max(0, Number(item.variance_quantity ?? 0)),
+    0,
+  )
+  const stocktakeShortageUnits = countedStocktakeLines.reduce(
+    (total, item) => total + Math.max(0, -Number(item.variance_quantity ?? 0)),
+    0,
+  )
+  const stocktakeVarianceValueMinor = countedStocktakeLines.reduce(
+    (total, item) => total + Math.abs(Number(item.variance_quantity ?? 0)) * Number(item.average_unit_cost_minor ?? 0),
+    0,
+  )
+  const stocktakeUncostedVarianceLines = countedStocktakeLines.filter(
+    item => Number(item.variance_quantity ?? 0) !== 0 && item.average_unit_cost_minor === null,
+  ).length
+  const stocktakeHistory = stocktakes.map(session => {
+    const lines = stocktakeHistoryItems.filter(item => item.stocktake_id === session.id)
+    const counted = lines.filter(item => item.counted_quantity !== null)
+    return {
+      ...session,
+      productCount: lines.length,
+      countedCount: counted.length,
+      surplusUnits: counted.reduce((sum, item) => sum + Math.max(0, Number(item.variance_quantity ?? 0)), 0),
+      shortageUnits: counted.reduce((sum, item) => sum + Math.max(0, -Number(item.variance_quantity ?? 0)), 0),
+      varianceValueMinor: counted.reduce((sum, item) => sum + Math.abs(Number(item.variance_quantity ?? 0)) * Number(item.average_unit_cost_minor ?? 0), 0),
+      uncostedVarianceLines: counted.filter(item => Number(item.variance_quantity ?? 0) !== 0 && item.average_unit_cost_minor === null).length,
+    }
+  })
 
   return (
     <div className="catalogue-page inventory-page">
@@ -644,10 +898,28 @@ export default function Inventory({
         </div>
 
         <div>
-          <span>Estimated stock value</span>
+          <span>Estimated stock value (costed)</span>
           <strong>{formatMoney(totalValueMinor, business.currency_code)}</strong>
         </div>
+
+        <div>
+          <span>Stock missing unit cost</span>
+          <strong>{formatQuantity(uncostedStockUnits)} units · {uncostedStocks.length} products</strong>
+        </div>
+
+        <div>
+          <span>Damaged &amp; quarantined value</span>
+          <strong>{formatMoney(nonSellableValueMinor, business.currency_code)}</strong>
+          {nonSellableUncostedUnits > 0 && <small>{formatQuantity(nonSellableUncostedUnits)} units missing cost</small>}
+        </div>
       </div>
+
+      {uncostedStocks.length > 0 && (
+        <div className="catalogue-notice">
+          <Settings2 size={16} />
+          Valuation is incomplete: {uncostedStocks.length} stocked product{uncostedStocks.length === 1 ? '' : 's'} ({formatQuantity(uncostedStockUnits)} units) have no recorded average unit cost. Their value is excluded until a cost is recorded through a stock receipt or adjustment.
+        </div>
+      )}
 
       {notice && (
         <div className="catalogue-notice">
@@ -775,9 +1047,11 @@ export default function Inventory({
                       </td>
 
                       <td className="catalogue-price">
-                        {stock
-                          ? formatMoney(value, business.currency_code)
-                          : '—'}
+                        {!stock
+                          ? '—'
+                          : stock.average_unit_cost_minor === null
+                            ? 'Cost missing'
+                            : formatMoney(value, business.currency_code)}
                       </td>
 
                       <td>
@@ -833,6 +1107,146 @@ export default function Inventory({
       </section>
 
       
+      <section className="catalogue-panel stocktake-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading stocktake-heading">
+            <div>
+              <h2><ClipboardList size={17} /> Physical stocktake &amp; reconciliation</h2>
+              <p>Count products at this location, compare physical quantities with SKM records, then apply approved variances to the stock ledger.</p>
+            </div>
+            {canManage && (
+              <button type="button" className="catalogue-button catalogue-button-primary" onClick={() => void createStocktake()} disabled={saving || stocktakes.some(item => item.status === 'draft')}>
+                <Plus size={15} /> Start stocktake
+              </button>
+            )}
+          </div>
+          {canManage && (
+            <label className="catalogue-field">
+              Stocktake note (optional)
+              <input value={stocktakeNote} onChange={event => setStocktakeNote(event.target.value)} maxLength={2000} placeholder="e.g. End-of-month physical count" />
+            </label>
+          )}
+          {selectedStocktake && (
+            <div className="catalogue-summary">
+              <div><span>Products in count</span><strong>{selectedStocktakeLines.length}</strong></div>
+              <div><span>Counted</span><strong>{countedStocktakeLines.length} / {selectedStocktakeLines.length}</strong></div>
+              <div><span>Surplus units</span><strong>{formatQuantity(stocktakeSurplusUnits)}</strong></div>
+              <div><span>Shortage units</span><strong>{formatQuantity(stocktakeShortageUnits)}</strong></div>
+              <div><span>Estimated variance value</span><strong>{formatMoney(stocktakeVarianceValueMinor, business.currency_code)}</strong></div>
+            </div>
+          )}
+          {selectedStocktake && stocktakeUncostedVarianceLines > 0 && (
+            <p className="page-subtitle">{stocktakeUncostedVarianceLines} variance line(s) have no snapshot unit cost, so their value is excluded from this estimate.</p>
+          )}
+          {stocktakes.length > 0 && (
+            <div className="catalogue-toolbar">
+              <label className="catalogue-search">
+                <ClipboardList size={16} />
+                <select value={selectedStocktakeId} onChange={event => setSelectedStocktakeId(event.target.value)}>
+                  {stocktakes.map(item => <option key={item.id} value={item.id}>{item.stocktake_number} · {item.status}</option>)}
+                </select>
+              </label>
+              <span className="catalogue-status">{stocktakes.find(item => item.id === selectedStocktakeId)?.status ?? ''}</span>
+            </div>
+          )}
+          {stocktakes.length === 0 ? (
+            <div className="catalogue-empty">
+              <strong>No stocktakes at this location yet</strong>
+              <p>Start a stocktake to capture a snapshot of every physical product assigned to this location.</p>
+            </div>
+          ) : stocktakeLoading ? (
+            <div className="catalogue-empty">Loading stocktake lines…</div>
+          ) : stocktakeItems.length === 0 ? (
+            <div className="catalogue-empty">This stocktake has no product lines.</div>
+          ) : (
+            <>
+              <div className="catalogue-table-wrap stocktake-table-wrap">
+                <table className="catalogue-table">
+                  <thead><tr><th>Product</th><th>Recorded quantity</th><th>Physical count</th><th>Variance</th><th>Count note</th><th>Action</th></tr></thead>
+                  <tbody>
+                    {stocktakeItems.map(item => {
+                      const product = products.find(row => row.id === item.catalog_item_id)
+                      const variance = item.variance_quantity === null ? null : Number(item.variance_quantity)
+                      const isDraft = stocktakes.find(row => row.id === selectedStocktakeId)?.status === 'draft'
+                      return (
+                        <tr key={item.id}>
+                          <td><strong>{product?.name ?? 'Unknown product'}</strong><small>{product?.sku ? `SKU: ${product.sku}` : product?.unit_label ?? ''}</small></td>
+                          <td>{formatQuantity(item.quantity_snapshot)} {product?.unit_label ?? ''}</td>
+                          <td>
+                            {isDraft && canManage ? (
+                              <input type="number" min="0" step="0.0001" value={stocktakeCounts[item.id] ?? ''} onChange={event => setStocktakeCounts(current => ({ ...current, [item.id]: event.target.value }))} aria-label={`Physical count for ${product?.name ?? 'product'}`} />
+                            ) : item.counted_quantity === null ? 'Not counted' : formatQuantity(item.counted_quantity)}
+                          </td>
+                          <td>{variance === null ? '—' : <span className={variance === 0 ? 'catalogue-status active' : 'catalogue-status inventory-low'}>{variance > 0 ? '+' : ''}{formatQuantity(variance)}</span>}</td>
+                          <td>{isDraft && canManage ? <input value={stocktakeCountNotes[item.id] ?? ''} maxLength={1000} placeholder="Optional count note" aria-label={`Count note for ${product?.name ?? 'product'}`} onChange={event => setStocktakeCountNotes(current => ({ ...current, [item.id]: event.target.value }))} /> : item.notes || '—'}</td>
+                          <td>{isDraft && canManage ? <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving || !stocktakeCounts[item.id]?.trim()} onClick={() => void saveStocktakeCount(item)}>Save count</button> : item.counted_at ? new Date(item.counted_at).toLocaleString() : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'draft' && canManage && (
+                <div className="catalogue-dialog-actions stocktake-footer-actions">
+                  <span>{stocktakeItems.filter(item => item.counted_quantity !== null).length} of {stocktakeItems.length} products counted</span>
+                  <div className="catalogue-actions stocktake-action-buttons">
+                    <button type="button" className="catalogue-button catalogue-button-secondary" disabled={saving} onClick={() => void cancelStocktake()}>Cancel draft</button>
+                    <button type="button" className="catalogue-button catalogue-button-primary" disabled={saving || stocktakeItems.length === 0 || stocktakeItems.some(item => item.counted_quantity === null)} onClick={() => void completeStocktake()}>
+                      {saving ? 'Processing…' : 'Complete & reconcile stocktake'}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {stocktakes.find(item => item.id === selectedStocktakeId)?.status === 'completed' && (
+                <p className="page-subtitle">Completed {new Date(stocktakes.find(item => item.id === selectedStocktakeId)?.completed_at ?? '').toLocaleString()}. Variances are included in stock movement history.</p>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="catalogue-panel">
+        <div className="category-panel">
+          <div className="catalogue-section-heading">
+            <div>
+              <h2><ClipboardList size={17} /> Stocktake history</h2>
+              <p>Review previous physical counts, completion status, variance quantities and estimated cost impact for this location.</p>
+            </div>
+          </div>
+          {stocktakeHistory.length === 0 ? (
+            <div className="catalogue-empty">Completed and cancelled stocktakes will appear here.</div>
+          ) : (
+            <div className="catalogue-table-wrap">
+              <table className="catalogue-table">
+                <thead><tr><th>Stocktake</th><th>Status</th><th>Started</th><th>Products counted</th><th>Surplus</th><th>Shortage</th><th>Estimated variance value</th><th>Uncosted lines</th><th>Notes</th></tr></thead>
+                <tbody>
+                  {stocktakeHistory.map(session => (
+                    <tr key={session.id}>
+                      <td><button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setSelectedStocktakeId(session.id)}>{session.stocktake_number}</button></td>
+                      <td><span className={session.status === 'completed' ? 'catalogue-status active' : 'catalogue-status'}>{session.status}</span></td>
+                      <td>{new Date(session.created_at).toLocaleString()}</td>
+                      <td>{session.countedCount} / {session.productCount}</td>
+                      <td>{formatQuantity(session.surplusUnits)}</td>
+                      <td>{formatQuantity(session.shortageUnits)}</td>
+                      <td>{formatMoney(session.varianceValueMinor, business.currency_code)}</td>
+                      <td>{session.uncostedVarianceLines}</td>
+                      <td>{session.notes || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {hasMoreStocktakes && (
+            <div className="catalogue-dialog-actions">
+              <button type="button" className="catalogue-button catalogue-button-secondary" onClick={() => setStocktakeHistoryLimit(current => current + 30)}>
+                Load older stocktakes
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
       <section className="catalogue-panel">
         <div className="category-panel">
           <div className="catalogue-section-heading">
@@ -1145,7 +1559,7 @@ export default function Inventory({
               )}
 
               <label>
-                Notes
+                {['adjustment_in', 'adjustment_out'].includes(stockForm.movement_type) ? 'Adjustment reason (required)' : 'Notes'}
                 <textarea
                   value={stockForm.notes}
                   onChange={(event) =>

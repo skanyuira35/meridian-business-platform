@@ -2,7 +2,7 @@
 
 **Branch:** `skm-upgrade/architecture-blueprint`  
 **Baseline:** Live schema inspected 30 December 2026  
-**Status:** Shared posting core implemented and verified; workflow migrations remain in progress.
+**Status:** Shared posting core and sale-level discount persistence implemented and database-tested; return, transfer and quarantine posting migrations remain in progress.
 
 ## 1. Current state confirmed
 
@@ -71,11 +71,34 @@ Workflow-level functions must keep their outer database transaction. If any ledg
 - Verify helper privileges, SECURITY DEFINER/empty search_path configuration, RLS assumptions and all public wrapper grants after implementation.
 - Test each operation in a rolled-back transaction before relying on application testing.
 
-## 5. Related pricing defect — separate scope
+## 5. Sale-discount persistence — implemented
 
-The Sales UI calculates an overall sale discount and subtracts it in the displayed total, but the current `save_sale` RPC accepts only line items and does not persist the overall discount. Simply adding the value to the sale header would be incomplete: return calculations currently derive refund values from sale-line snapshots. The discount must be allocated or represented in a way that preserves accurate partial-return calculations and historical totals.
+Migrations `20261230_000008_persist_sale_level_discounts_and_partial_returns.sql`, `20261230_000009_atomic_sale_discount_line_allocation.sql`, and `20261230_000010_replace_legacy_sale_line_total_constraint.sql` implement the sale-discount integrity correction.
 
-This should be resolved as a dedicated pricing-integrity change after the posting core, with tests covering multiple lines, partial returns, rounding, tax, and historical snapshots.
+- `sales.sale_level_discount_minor` preserves the amount entered as the overall sale discount.
+- `sale_items.sale_level_discount_allocation_minor` preserves the allocated amount on each sale line, separately from the manually entered line discount.
+- The overall discount is allocated proportionally against each line's subtotal after line discounts and before tax, using deterministic largest-remainder allocation in integer minor units.
+- Allocation amounts sum exactly to the entered overall discount. Tax remains separate and is not discounted by this operation.
+- Each line total is recalculated as subtotal minus line discount minus allocated sale-level discount plus tax.
+- `sales.discount_minor` remains the total of both discount types, preserving existing report and return consumers.
+- `sales_return_items.sale_level_discount_minor` records the sale-level portion of each return line; its existing `discount_minor` records the combined returned discount.
+- Partial returns use cumulative proportional rounding independently for each discount component. Multiple partial returns therefore reconcile exactly to the original line's subtotal, discounts, tax and total.
+- The existing seven-argument `save_sale` RPC remains available for compatibility. The new eight-argument overload accepts the overall discount. Draft edits reset and reallocate the discount from the new inputs rather than accumulating old allocations.
+
+The Sales UI now sends the overall discount to the database, restores it correctly when editing a draft, prevents an overall discount larger than the remaining item subtotal after line discounts, and prints the line and overall discount breakdown separately.
+
+### Verification
+
+An authenticated-owner transaction test used two sale lines, line-level discounts, tax and a 151-minor-unit overall discount. It verified:
+- The sale header stored the entered overall discount separately.
+- Line allocations summed exactly to 151.
+- The sale header discount total included line and overall discounts.
+- The final sale total matched the calculated subtotal minus all discounts plus tax.
+- Three partial returns, including two partial returns against the same line, reconciled exactly to the original sale total and all discount components.
+- A draft edit from an overall discount to zero cleared previous allocations and retained the line discount.
+- An overall discount above the discountable subtotal was rejected.
+
+All test transactions were rolled back. No test sale, return, cash transaction, credit note, or stock movement was retained.
 
 ## 6. Implementation order
 
@@ -84,7 +107,7 @@ This should be resolved as a dedicated pricing-integrity change after the postin
 3. **Complete:** Migrate sale completion and test stock issue + sale atomicity.
 4. Migrate returns, transfers and quarantine release one workflow at a time, preserving their special costing and references.
 5. Run database privilege/security checks and end-to-end workflow tests.
-6. Address sale-level discount persistence and partial-return allocation in its own migration.
+6. **Complete:** Persist sale-level discounts and allocate them to lines; reconcile partial returns and verify rounding.
 7. Update the dependency map only after implementation and verification are complete.
 
 ## 7. First implementation verification

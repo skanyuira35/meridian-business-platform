@@ -268,4 +268,8 @@ Application:
 - Both private and public function permissions verified: authenticated execution allowed; anon and PUBLIC execution denied.
 - Private function verified as SECURITY DEFINER with empty search path; public wrapper is invoker security.
 - Executed the RPC as an authenticated owner within a transaction using a temporary test SKU, then rolled back. The final query confirmed no test product remained. This exercised role validation, active subscription lookup, hard catalogue entitlement lookup, product/location/stock/opening-movement inserts, and transaction rollback without leaving test data.
-- A full UI build/preview is still in progress and must reach Vercel READY before browser testing.
+- Vercel preview for commit `2fe0ce2` reached READY. The TypeScript build step completed and Vite produced the production bundle. Browser workflow testing remains outstanding.
+
+
+### Additional zero-stock/service checks
+A second authenticated transaction test created a zero-stock product and a service, asserted that the product received a zero balance with no opening movement and that the service received no inventory balance, then rolled back. The final query confirmed zero test products remained.

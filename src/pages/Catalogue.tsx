@@ -55,6 +55,8 @@ interface ItemForm {
   unit_label: string
   purchase_price: string
   selling_price: string
+  opening_quantity: string
+  opening_unit_cost: string
 }
 
 const emptyItem: ItemForm = {
@@ -67,6 +69,8 @@ const emptyItem: ItemForm = {
   unit_label: 'unit',
   purchase_price: '',
   selling_price: '',
+  opening_quantity: '0',
+  opening_unit_cost: '',
 }
 
 function currencyDigits(currency: string): number {
@@ -128,7 +132,7 @@ export default function Catalogue({
   business: Business
 }) {
   const { user } = useAuth()
-  const { selectedLocationId } = useBusinessLocation()
+  const { selectedLocation, selectedLocationId } = useBusinessLocation()
 
   const loadRequestRef = useRef(0)
   const [items, setItems] = useState<CatalogueItem[]>([])
@@ -285,6 +289,8 @@ export default function Catalogue({
           : (Number(item.purchase_price_minor) / scale).toFixed(digits),
       selling_price:
         (Number(item.selling_price_minor) / scale).toFixed(digits),
+      opening_quantity: '0',
+      opening_unit_cost: '',
     })
 
     setError('')
@@ -295,25 +301,34 @@ export default function Catalogue({
     event.preventDefault()
 
     if (!supabase) return
+    if (!selectedLocationId) {
+      setError('Choose an active location before adding a catalogue item.')
+      return
+    }
 
-    const selling = toMinorUnits(
-      itemForm.selling_price,
-      business.currency_code,
-    )
-
+    const selling = toMinorUnits(itemForm.selling_price, business.currency_code)
     const purchase = itemForm.purchase_price.trim()
       ? toMinorUnits(itemForm.purchase_price, business.currency_code)
       : null
+    const openingQuantity = itemForm.item_type === 'product'
+      ? itemForm.opening_quantity.trim() || '0'
+      : '0'
+    const openingUnitCost = itemForm.opening_unit_cost.trim()
+      ? toMinorUnits(itemForm.opening_unit_cost, business.currency_code)
+      : null
+
+    if (selling === null || (itemForm.purchase_price.trim() && purchase === null)) {
+      setError('Enter valid prices using up to ' + currencyDigits(business.currency_code) + ' decimal places.')
+      return
+    }
 
     if (
-      selling === null ||
-      (itemForm.purchase_price.trim() && purchase === null)
+      !editingItem &&
+      (!/^\d+(\.\d{1,4})?$/.test(openingQuantity) ||
+        (itemForm.opening_unit_cost.trim() && openingUnitCost === null) ||
+        (Number(openingQuantity) === 0 && openingUnitCost !== null))
     ) {
-      setError(
-        `Enter valid prices using up to ${currencyDigits(
-          business.currency_code,
-        )} decimal places.`,
-      )
+      setError('Enter a valid opening quantity with up to four decimal places. Opening unit cost is only available when opening quantity is greater than zero.')
       return
     }
 
@@ -331,47 +346,47 @@ export default function Catalogue({
       selling_price_minor: selling,
     }
 
-    const result = editingItem
-      ? await supabase
-          .from('catalog_items')
-          .update(payload)
-          .eq('business_id', business.id)
-          .eq('id', editingItem.id)
-          .select()
-          .single()
-      : await supabase
-          .from('catalog_items')
-          .insert({
-            ...payload,
-            business_id: business.id,
-            item_type: itemForm.item_type,
-          })
-          .select()
-          .single()
+    let saveError: { message: string } | null = null
 
-    if (result.error) {
-      setError(result.error.message)
-      setSaving(false)
-      return
+    if (editingItem) {
+      const result = await supabase
+        .from('catalog_items')
+        .update(payload)
+        .eq('business_id', business.id)
+        .eq('id', editingItem.id)
+      saveError = result.error
+    } else {
+      const result = await supabase.rpc('create_catalog_item_at_location', {
+        p_business_id: business.id,
+        p_location_id: selectedLocationId,
+        p_item_type: itemForm.item_type,
+        p_category_id: itemForm.category_id || null,
+        p_name: itemForm.name.trim(),
+        p_description: itemForm.description.trim() || null,
+        p_sku: itemForm.sku.trim() || null,
+        p_barcode: itemForm.barcode.trim() || null,
+        p_unit_label: itemForm.unit_label.trim(),
+        p_purchase_price_minor: purchase,
+        p_selling_price_minor: selling,
+        p_initial_quantity: openingQuantity,
+        p_initial_unit_cost_minor: openingUnitCost,
+      })
+      saveError = result.error
     }
 
-    const savedItemId = (result.data as CatalogueItem | null)?.id
-    if (!editingItem && savedItemId) {
-      const { error: locationLinkError } = await supabase
-        .from('location_catalog_items')
-        .insert({ business_id: business.id, location_id: selectedLocationId, catalog_item_id: savedItemId })
-      if (locationLinkError) {
-        setError('Item saved, but location assignment failed: ' + locationLinkError.message)
-        setSaving(false)
-        return
-      }
+    if (saveError) {
+      setError(saveError.message)
+      setSaving(false)
+      return
     }
 
     setItemDialog(false)
     setNotice(
       editingItem
         ? 'Catalogue item updated.'
-        : 'Catalogue item added.',
+        : itemForm.item_type === 'product'
+          ? 'Product, location and opening stock created together.'
+          : 'Service added to your catalogue.',
     )
 
     setSaving(false)
@@ -936,6 +951,8 @@ export default function Catalogue({
                 ...prev,
                 item_type: event.target.value as 'product' | 'service',
                 category_id: '',
+                opening_quantity: '0',
+                opening_unit_cost: '',
               }))
             }
           >
@@ -1038,7 +1055,7 @@ export default function Catalogue({
 
         <div className="catalogue-form-grid">
           <label>
-            Purchase cost ({business.currency_code})
+            Default purchase cost ({business.currency_code})
             <input
               inputMode="decimal"
               value={itemForm.purchase_price}
@@ -1068,6 +1085,51 @@ export default function Catalogue({
             />
           </label>
         </div>
+
+        {!editingItem && itemForm.item_type === 'product' && (
+          <div className="catalogue-opening-stock">
+            <h3>Opening stock</h3>
+            <p>
+              Set the quantity already available at {selectedLocation?.name ?? 'this location'}.
+              SKM will record it as opening stock automatically.
+            </p>
+            <label>
+              Opening quantity *
+              <input
+                required
+                inputMode="decimal"
+                value={itemForm.opening_quantity}
+                onChange={(event) =>
+                  setItemForm((prev) => ({
+                    ...prev,
+                    opening_quantity: event.target.value,
+                    opening_unit_cost: Number(event.target.value) > 0 ? prev.opening_unit_cost : '',
+                  }))
+                }
+                placeholder="0"
+              />
+            </label>
+            {Number(itemForm.opening_quantity) > 0 && (
+              <label>
+                Opening stock unit cost ({business.currency_code}, optional)
+                <input
+                  inputMode="decimal"
+                  value={itemForm.opening_unit_cost}
+                  onChange={(event) =>
+                    setItemForm((prev) => ({
+                      ...prev,
+                      opening_unit_cost: event.target.value,
+                    }))
+                  }
+                  placeholder="Leave blank if unknown"
+                />
+                <small>
+                  This values the opening stock only. It does not change the default purchase cost above.
+                </small>
+              </label>
+            )}
+          </div>
+        )}
 
         <div className="catalogue-dialog-actions">
           <button

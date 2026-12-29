@@ -385,7 +385,7 @@ export default function Catalogue({
       editingItem
         ? 'Catalogue item updated.'
         : itemForm.item_type === 'product'
-          ? 'Product, location and opening stock created together.'
+          ? 'Product and location setup completed.'
           : 'Service added to your catalogue.',
     )
 

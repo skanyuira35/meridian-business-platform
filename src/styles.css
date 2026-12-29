@@ -1707,3 +1707,34 @@
   .stocktake-action-buttons{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:9px}
   .stocktake-action-buttons button{width:100%;min-height:42px;justify-content:center}
 }
+
+
+.catalogue-opening-stock {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e1e6ee;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.catalogue-opening-stock h3 {
+  margin: 0;
+  color: #344256;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.catalogue-opening-stock p {
+  margin: 0;
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.catalogue-opening-stock small {
+  color: #7c8798;
+  font-size: 10px;
+  font-weight: 450;
+  line-height: 1.45;
+}

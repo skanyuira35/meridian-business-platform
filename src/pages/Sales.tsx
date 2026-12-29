@@ -86,6 +86,7 @@ interface Sale {
   customer_contact_id: string | null
   subtotal_minor: number | string
   discount_minor: number | string
+  sale_level_discount_minor?: number | string
   tax_minor: number | string
   total_minor: number | string
   amount_paid_minor: number | string
@@ -399,7 +400,7 @@ export default function Sales({ business }: { business: Business }) {
       customer_contact_id: sale.customer_contact_id ?? '',
       sale_date: sale.sale_date.slice(0, 10),
       notes: sale.notes ?? '',
-      discount: (Number(sale.discount_minor) / scale).toFixed(digits),
+      discount: (Number(sale.sale_level_discount_minor ?? 0) / scale).toFixed(digits),
       items: (sale.sale_items ?? []).map((item) => ({
         catalog_item_id: item.catalog_item_id,
         quantity: String(item.quantity),
@@ -487,6 +488,15 @@ export default function Sales({ business }: { business: Business }) {
     0,
   )
 
+  const formDiscountableSubtotal = saleForm.items.reduce((sum, item) => {
+    const quantity = Number(item.quantity)
+    const unitPrice = Number(toMinorUnits(item.unit_price, business.currency_code) ?? 0)
+    const lineDiscount = Number(toMinorUnits(item.discount || '0', business.currency_code) ?? 0)
+    if (!Number.isFinite(quantity) || quantity <= 0) return sum
+    const lineSubtotal = Math.max(0, Math.round(quantity * unitPrice))
+    return sum + Math.max(0, lineSubtotal - lineDiscount)
+  }, 0)
+
   const formDiscount = Number(
     toMinorUnits(saleForm.discount || '0', business.currency_code) ?? 0,
   )
@@ -554,6 +564,11 @@ export default function Sales({ business }: { business: Business }) {
       return
     }
 
+    if (Number(discount) > formDiscountableSubtotal) {
+      setError('Overall sale discount cannot exceed the item subtotal after line discounts.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
@@ -567,6 +582,7 @@ export default function Sales({ business }: { business: Business }) {
       p_customer_contact_id: saleForm.customer_contact_id || null,
       p_notes: saleForm.notes.trim() || null,
       p_items: items,
+      p_sale_level_discount_minor: discount,
     })
 
     if (saveError) {
@@ -768,7 +784,9 @@ export default function Sales({ business }: { business: Business }) {
         </table>
         <hr />
         <p>Subtotal: <span class="right">${money(sale.subtotal_minor)}</span></p>
-        <p>Discount: <span class="right">${money(sale.discount_minor)}</span></p>
+        <p>Line discounts: <span class="right">${money(Number(sale.discount_minor) - Number(sale.sale_level_discount_minor ?? 0))}</span></p>
+        <p>Overall sale discount: <span class="right">${money(sale.sale_level_discount_minor ?? 0)}</span></p>
+        <p>Total discounts: <span class="right">${money(sale.discount_minor)}</span></p>
         <p>Tax: <span class="right">${money(sale.tax_minor)}</span></p>
         <p class="total">Total: ${money(sale.total_minor)}</p>
         <p>Paid: ${money(sale.amount_paid_minor)}</p>

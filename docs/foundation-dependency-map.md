@@ -224,7 +224,7 @@ The view was explicitly reduced to authenticated SELECT only. Live privilege che
 - authenticated TRUNCATE, TRIGGER, REFERENCES and MAINTAIN: false.
 
 ### Current state
-- Database migrations `restrict_excess_api_table_privileges`, `business_inventory_summary_view` and `tighten_inventory_summary_view_privileges` are applied.
+- Database migrations `restrict_excess_api_table_privileges`, `business_inventory_summary_view`, `tighten_inventory_summary_view_privileges` and `reload_postgrest_inventory_summary_schema` are applied. PostgREST was explicitly notified to reload its schema cache.
 - Dashboard source change is committed to this working branch.
 - Vercel preview build is running; it has not yet been confirmed READY.
 - This branch has not been merged into main.

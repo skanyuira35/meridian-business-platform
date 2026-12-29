@@ -81,7 +81,7 @@ This should be resolved as a dedicated pricing-integrity change after the postin
 
 1. **Complete:** Add and verify the restricted internal posting core.
 2. **Complete:** Refactor the existing location movement function to delegate to the core without changing its public contract.
-3. Migrate sale completion and test stock issue + sale atomicity.
+3. **Complete:** Migrate sale completion and test stock issue + sale atomicity.
 4. Migrate returns, transfers and quarantine release one workflow at a time, preserving their special costing and references.
 5. Run database privilege/security checks and end-to-end workflow tests.
 6. Address sale-level discount persistence and partial-return allocation in its own migration.
@@ -98,3 +98,7 @@ Verified in the live database:
 - A temporary receipt movement executed successfully through the guarded wrapper under an authenticated owner context.
 - The test transaction was rolled back; a follow-up query confirmed no test movement row remained.
 - No existing inventory balance or movement history was changed by the migration.
+
+Migration `20261230_000007_route_sale_completion_through_shared_posting_core.sql` was then applied. Sale completion retains its original draft, role, location, product and insufficient-stock checks, but delegates the actual stock issue and ledger insertion to the shared core. The stock rows are still preflight-locked in deterministic product order before posting.
+
+A rolled-back authenticated-owner test created a temporary sale for 0.0001 units, completed it, and verified an `issued` movement with the correct before/after balance and average cost. The sale and movement were both absent after rollback. The shared core remains inaccessible directly to authenticated and anon roles.

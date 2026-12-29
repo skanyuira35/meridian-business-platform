@@ -3,7 +3,7 @@
 **Baseline:** `main` after MA9 merge  
 **Working branch:** `skm-upgrade/architecture-blueprint`  
 **Database:** Supabase project `azvsveuautqehaxodruw`  
-**Status:** Phase 0 read-only dependency mapping plus one narrowly scoped API-privilege hardening migration.
+**Status:** Foundation dependency audit with verified inventory summary, atomic catalogue creation, shared inventory posting and sale-discount integrity upgrades.
 
 ## 1. Scope and safety
 
@@ -62,7 +62,7 @@ The following compatibility triggers remain active:
 No dependent SQL views referencing the two legacy tables were returned by the inspected PostgreSQL dependency query. This does **not** prove there are no application, RPC, trigger, reporting or external dependencies.
 
 ### Confirmed application reader
-- `Dashboard.tsx` still reads `inventory_stock` and sums its rows for products/units in stock. Because this legacy table mirrors the default location, the dashboard inventory cards do not currently represent a true all-location business-wide aggregate.
+- `Dashboard.tsx` now reads `business_inventory_summary`, which aggregates `location_inventory_stock` across all active business locations. The legacy inventory tables and compatibility triggers remain in place pending a separate retirement audit.
 
 ### Confirmed historical/administrative reader
 - `AuditHistory.tsx` contains labels for both legacy and location-aware inventory table names. This is a display mapping, not an active inventory balance read.
@@ -81,7 +81,7 @@ The compatibility bridge cannot be removed yet. First move Dashboard to an all-l
 | Business operation | Current entry point | Current inventory effect | Foundation note |
 |---|---|---|---|
 | Manual receipt/issue/adjustment | Inventory UI → `record_location_inventory_movement` | Canonical location ledger and balance | Controlled RPC; retain as a path until unified posting service is ready |
-| Sale completion | Sales UI → `complete_sale` | Private function writes location balance and movement | Transactional database function; review for shared ledger primitive and discount correctness |
+| Sale completion | Sales UI → `complete_sale` | Shared private posting core issues grouped product quantities and inserts the movement ledger rows | Transactional sale completion retains sale/role/location/stock validation; database-tested on the upgrade branch |
 | Purchase receiving | Receiving dialog → `receive_purchase_order_at_location` | Location catalogue association, location movement/balance and receipt lines | Current UI uses the location-aware path |
 | Customer return | Sales UI → `process_sale_return` | Private return function writes location balance/movement or non-sellable record | Atomic return/settlement operation, but stock logic is implemented separately from the ordinary movement function |
 | Stock transfer | Stock Transfers UI → `transfer_location_stock` | Paired transfer-out/transfer-in movements and both location balances | One product per transfer call; source/destination are locked and validated |
@@ -103,7 +103,7 @@ If the second request fails, the draft remains saved at its previous/default loc
 
 This is not a posted-stock duplication issue because the sale is still a draft, but it is a partial workflow. A later sales refactor should pass the selected location into an atomic draft-save operation or provide a single database operation that saves the draft and assigns its location.
 
-The Sales UI also parses the overall sale discount, but the current `save_sale` RPC argument list does not include it. The UI's overall discount therefore does not have a complete persistence path. This remains a high-priority pricing integrity correction.
+The Sales UI now calls the eight-argument `save_sale` overload with the overall discount. The amount is stored separately on the sale header, allocated to sale lines in minor currency units, and included in line and header totals. Partial returns prorate both discount components with cumulative rounding. The original seven-argument RPC remains available for compatibility.
 
 ## 6. RLS, function security and table grants
 
@@ -164,20 +164,20 @@ These triggers are part of the active behaviour. Do not remove or rewrite them c
 1. Existing product identity and location association design is reusable.
 2. Location-aware stock/balance tables are the correct target foundation.
 3. The old inventory bridge remains active in both directions for the default location.
-4. Dashboard still reads the legacy stock table.
-5. Product creation is split across two requests.
+4. Dashboard now reads the canonical all-location inventory summary view.
+5. Product creation now uses an atomic database operation.
 6. Sale draft save and location assignment are split across two requests.
-7. Overall sale discount is not passed to the current save RPC.
+7. Overall sale discount is now persisted, allocated to sale lines, and included in partial-return calculations.
 8. Current UI uses location-aware purchase receiving and manual inventory movement paths.
 9. Several posting functions have duplicated stock-writing logic.
 10. The excess table privileges on six public tables have been corrected and verified.
 
 ### Next implementation order
-1. Add a canonical all-location inventory read model and migrate Dashboard off `inventory_stock`.
-2. Build and test the atomic product creation RPC (zero stock and opening stock).
+1. **Complete:** Add the canonical all-location inventory read model and migrate Dashboard off `inventory_stock`.
+2. **Complete:** Build and test atomic product creation for zero and opening stock.
 3. Add direct actual-quantity correction, with reason and server-computed variance.
-4. Refactor stock posting behind shared private primitives while preserving operation-specific validation and atomicity.
-5. Fix sale discount persistence/allocation and sale draft location atomicity.
+4. **In progress:** Refactor all stock posting behind shared private primitives while preserving operation-specific validation and atomicity.
+5. **Complete:** Persist and allocate overall sale discounts and reconcile partial-return pricing. Atomic sale draft save plus location assignment remains a separate improvement.
 6. Build product profile and shared category/location filters.
 7. Complete a full function/RLS/grant audit and only then prepare legacy inventory retirement.
 
@@ -273,3 +273,29 @@ Application:
 
 ### Additional zero-stock/service checks
 A second authenticated transaction test created a zero-stock product and a service, asserted that the product received a zero balance with no opening movement and that the service received no inventory balance, then rolled back. The final query confirmed zero test products remained.
+
+## 11. Sale-discount persistence and return allocation
+
+Migrations:
+- `20261230_000008_persist_sale_level_discounts_and_partial_returns.sql`
+- `20261230_000009_atomic_sale_discount_line_allocation.sql`
+- `20261230_000010_replace_legacy_sale_line_total_constraint.sql`
+
+Schema additions:
+- `sales.sale_level_discount_minor`: the original overall discount entered by the user.
+- `sale_items.sale_level_discount_allocation_minor`: the per-line allocated portion of the overall discount.
+- `sales_return_items.sale_level_discount_minor`: the sale-level discount component attributed to a returned line.
+
+The overall discount is allocated proportionally across line subtotals after line-level discounts and before tax. A deterministic largest-remainder method allocates integer minor units and guarantees that allocations sum exactly to the entered discount. Each sale line total is subtotal minus line discount minus allocated sale-level discount plus tax. The existing `sales.discount_minor` remains the combined discount total for compatibility with existing reporting consumers.
+
+Partial returns calculate line-level and allocated sale-level discounts separately using cumulative proportional rounding. Their combined value is stored in the existing return-line `discount_minor`; the sale-level portion is additionally preserved in `sale_level_discount_minor`. Multiple partial returns therefore reconcile exactly to the original sale line.
+
+The Sales UI now sends the overall discount, restores it from the separate header field when editing drafts, validates it against the remaining discountable subtotal, and prints the discount breakdown.
+
+Verified in rolled-back authenticated-owner transactions:
+- Two-line proportional allocation with exact minor-unit remainder distribution.
+- Header and line totals including line discount, overall discount and tax.
+- Three partial returns, including two returns against one sale line, reconciled exactly to the original sale total and discounts.
+- Editing a draft from a non-zero overall discount to zero cleared prior allocations.
+- An overall discount above the discountable subtotal was rejected.
+- No test business records or stock movements remained after rollback.

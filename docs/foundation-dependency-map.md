@@ -228,3 +228,44 @@ The view was explicitly reduced to authenticated SELECT only. Live privilege che
 - Dashboard source change is committed to this working branch.
 - Vercel preview build is running; it has not yet been confirmed READY.
 - This branch has not been merged into main.
+
+
+## 10. Atomic catalogue creation implemented
+
+Migration:
+`20261230_000005_atomic_catalogue_item_creation.sql`
+
+Added `create_catalog_item_at_location` as a public RPC wrapper around a private SECURITY DEFINER function with an empty search path.
+
+The operation creates, in one database transaction:
+1. The business-wide product or service identity.
+2. The selected location catalogue association.
+3. For products, the location stock balance (including an explicit zero balance).
+4. For positive opening quantities, one opening movement with quantity-before 0 and quantity-after equal to the entered quantity.
+5. Existing activity and location-category synchronization triggers run inside the same transaction.
+
+Rules:
+- Product and service identity remain business-wide.
+- Services cannot receive opening inventory.
+- Opening unit cost is separate from the product's default purchase cost.
+- Opening unit cost may be unknown; if supplied, it initializes location average cost.
+- Zero opening quantity creates no fake movement.
+- Category must be active, business-owned and match product/service type.
+- Location must be active and belong to the business.
+- SKU/barcode uniqueness remains enforced by existing normalized business-scoped unique indexes.
+- Owner/admin/manager authorization is checked in the database.
+- Hard catalogue entitlement is enforced server-side using the active/trialing subscription and `catalogue.active_items_per_business`. Archived catalogue items do not count. Enterprise/custom informational entitlements are not incorrectly treated as numeric limits.
+- A business-scoped advisory lock serializes catalogue creation and the active-item count check.
+
+Application:
+- New product/service creation in `Catalogue.tsx` now calls the atomic RPC.
+- The old separate insert to `catalog_items` followed by `location_catalog_items` has been removed from the creation path.
+- Product creation includes opening quantity for the selected location and optional opening stock unit cost.
+- Editing an existing product remains an update to the product master; it does not reset stock.
+
+### Verification performed
+- Migration applied successfully.
+- Both private and public function permissions verified: authenticated execution allowed; anon and PUBLIC execution denied.
+- Private function verified as SECURITY DEFINER with empty search path; public wrapper is invoker security.
+- Executed the RPC as an authenticated owner within a transaction using a temporary test SKU, then rolled back. The final query confirmed no test product remained. This exercised role validation, active subscription lookup, hard catalogue entitlement lookup, product/location/stock/opening-movement inserts, and transaction rollback without leaving test data.
+- A full UI build/preview is still in progress and must reach Vercel READY before browser testing.

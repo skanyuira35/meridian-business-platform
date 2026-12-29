@@ -1,0 +1,88 @@
+# SKM Inventory Posting Foundation
+
+**Branch:** `skm-upgrade/architecture-blueprint`  
+**Baseline:** Live schema inspected 30 December 2026  
+**Status:** Design and dependency verification; no stock data changed.
+
+## 1. Current state confirmed
+
+The canonical stock model is:
+
+- `location_inventory_stock`: one sellable balance per business, location and product.
+- `location_inventory_movements`: immutable movement history with before/after quantities, cost, actor and optional transfer reference.
+- `location_non_sellable_stock`: damaged and quarantined stock lifecycle.
+
+The existing private function `private.record_location_inventory_movement` already provides the strongest current posting path. It validates product/location ownership, quantity precision, stock sufficiency, opening-stock rules, average-cost updates, balance changes and movement insertion in one transaction.
+
+Current callers include:
+- Manual inventory receipt, issue and adjustment through the public RPC.
+- Purchase receipt processing.
+- Stocktake reconciliation.
+
+The following operations still implement their own balance/ledger writes:
+- Sale completion.
+- Customer-return restocking.
+- Stock transfer in/out.
+- Quarantine release.
+
+The movement table already permits all required movement types: `opening`, `received`, `issued`, `adjustment_in`, `adjustment_out`, `transfer_in`, and `transfer_out`. No new movement type is required for the shared posting work.
+
+## 2. Target posting contract
+
+Introduce a private, non-API-callable posting core that performs the canonical stock mutation. It must:
+
+1. Validate that the product is a physical product belonging to the business.
+2. Validate that the location is active and belongs to the business.
+3. Create a zero balance row if needed, then lock the exact business/location/product row.
+4. Enforce positive quantities with at most four decimal places.
+5. Enforce no negative sellable stock for outgoing movements.
+6. Calculate the before and after quantities from the locked balance.
+7. Apply weighted-average cost for incoming stock with a known cost.
+8. Use the current average cost for outgoing stock.
+9. Preserve a supplied transfer reference when applicable.
+10. Update the balance and insert the movement in the same transaction.
+11. Return the inserted movement ID.
+
+The core is an internal primitive, not a generic client-facing JSON endpoint. Public RPCs retain their own authentication, business-role, workflow and business-record validation before calling it. Its EXECUTE privilege must be restricted so authenticated and anon clients cannot call it directly.
+
+## 3. Workflow responsibilities
+
+| Workflow | Workflow-specific validation retained | Posting operation |
+|---|---|---|
+| Manual receipt / issue / adjustment | Owner/admin/manager; notes for adjustments | Shared core |
+| Purchase receipt | Approved/partially received order; outstanding quantities; receipt records | Shared core |
+| Sale completion | Sale is a valid draft; sale role permissions; grouped product quantities | Shared core, issued |
+| Customer return | Completed sale; remaining returnable quantity; disposition and settlement | Shared core, received only for restock |
+| Transfer | Active distinct locations; source availability; destination catalogue association; transfer record | Shared core, transfer_out + transfer_in |
+| Stocktake | Draft session; all items counted; unchanged snapshot | Shared core, adjustment_in/out |
+| Quarantine release | Valid lifecycle transition and role | Shared core, received |
+
+Workflow-level functions must keep their outer database transaction. If any ledger posting or related business record fails, the entire workflow must roll back.
+
+## 4. Important implementation safeguards
+
+- Preserve current role differences. Sale completion permits staff/accountants under its existing rules, while manual inventory and transfers have stricter roles. The private core must not accidentally broaden client permissions.
+- Preserve deterministic row-lock ordering for multi-product sales and multi-location transfers to reduce deadlock risk.
+- Preserve transfer pair linkage on both movement rows and the transfer item record.
+- Preserve the original sale cost snapshot when restocking a return; do not blindly use the current average cost.
+- Preserve stocktake stale-snapshot protection.
+- Do not remove legacy inventory mirrors during this phase.
+- Do not rewrite existing movement history or balances during migration.
+- Verify helper privileges, SECURITY DEFINER/empty search_path configuration, RLS assumptions and all public wrapper grants after implementation.
+- Test each operation in a rolled-back transaction before relying on application testing.
+
+## 5. Related pricing defect — separate scope
+
+The Sales UI calculates an overall sale discount and subtracts it in the displayed total, but the current `save_sale` RPC accepts only line items and does not persist the overall discount. Simply adding the value to the sale header would be incomplete: return calculations currently derive refund values from sale-line snapshots. The discount must be allocated or represented in a way that preserves accurate partial-return calculations and historical totals.
+
+This should be resolved as a dedicated pricing-integrity change after the posting core, with tests covering multiple lines, partial returns, rounding, tax, and historical snapshots.
+
+## 6. Implementation order
+
+1. Add and verify the restricted internal posting core.
+2. Refactor the existing location movement function to delegate to the core without changing its public contract.
+3. Migrate sale completion and test stock issue + sale atomicity.
+4. Migrate returns, transfers and quarantine release one workflow at a time, preserving their special costing and references.
+5. Run database privilege/security checks and end-to-end workflow tests.
+6. Address sale-level discount persistence and partial-return allocation in its own migration.
+7. Update the dependency map only after implementation and verification are complete.

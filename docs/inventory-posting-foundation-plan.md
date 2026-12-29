@@ -2,7 +2,7 @@
 
 **Branch:** `skm-upgrade/architecture-blueprint`  
 **Baseline:** Live schema inspected 30 December 2026  
-**Status:** Design and dependency verification; no stock data changed.
+**Status:** Shared posting core implemented and verified; workflow migrations remain in progress.
 
 ## 1. Current state confirmed
 
@@ -79,10 +79,22 @@ This should be resolved as a dedicated pricing-integrity change after the postin
 
 ## 6. Implementation order
 
-1. Add and verify the restricted internal posting core.
-2. Refactor the existing location movement function to delegate to the core without changing its public contract.
+1. **Complete:** Add and verify the restricted internal posting core.
+2. **Complete:** Refactor the existing location movement function to delegate to the core without changing its public contract.
 3. Migrate sale completion and test stock issue + sale atomicity.
 4. Migrate returns, transfers and quarantine release one workflow at a time, preserving their special costing and references.
 5. Run database privilege/security checks and end-to-end workflow tests.
 6. Address sale-level discount persistence and partial-return allocation in its own migration.
 7. Update the dependency map only after implementation and verification are complete.
+
+## 7. First implementation verification
+
+Migration `20261230_000006_shared_location_inventory_posting_core.sql` was applied successfully. The existing guarded location movement function now delegates to the new private core. The core supports all existing movement types, including paired transfer movements, and accepts an optional transfer reference.
+
+Verified in the live database:
+- Authenticated callers can execute the existing guarded wrapper.
+- Authenticated and anon callers cannot execute the private core directly.
+- The core is SECURITY DEFINER with an empty search path.
+- A temporary receipt movement executed successfully through the guarded wrapper under an authenticated owner context.
+- The test transaction was rolled back; a follow-up query confirmed no test movement row remained.
+- No existing inventory balance or movement history was changed by the migration.

@@ -1,0 +1,185 @@
+# SKM Upgrade — Foundation Dependency Map
+
+**Baseline:** `main` after MA9 merge  
+**Working branch:** `skm-upgrade/architecture-blueprint`  
+**Database:** Supabase project `azvsveuautqehaxodruw`  
+**Status:** Phase 0 read-only dependency mapping plus one narrowly scoped API-privilege hardening migration.
+
+## 1. Scope and safety
+
+This map records dependencies found in the live PostgreSQL schema and the application source before structural changes.
+
+The following remain unchanged:
+- Product and inventory business data.
+- Product IDs and location associations.
+- Stock balances and inventory movement history.
+- Sales, purchases, receipts, returns and transfers.
+- Existing application workflows and UI.
+
+The one live database change made during this foundation pass is documented in section 7. No legacy table, trigger, function or business record was deleted or rewritten.
+
+## 2. Product identity and location availability
+
+### Current ownership
+- `catalog_items` is the business-wide product/service master.
+- `catalog_categories` is the business-wide category master.
+- `location_catalog_items` associates a product with a location.
+- `location_catalog_categories` is a location-level category availability structure synchronized by a trigger.
+
+The schema already has business-aware composite foreign keys:
+- Product references validate `(business_id, catalog_item_id)`.
+- Category references validate business and item type.
+- Location references validate `(business_id, location_id)`.
+
+### Application dependencies
+- `Catalogue.tsx` reads products through `location_catalog_items` and nested `catalog_items`.
+- `Catalogue.tsx` currently inserts a new `catalog_items` row and then separately inserts `location_catalog_items`. If the second request fails, the product remains saved but is not associated with the selected location. This is a confirmed partial-write boundary.
+- `Sales.tsx`, `Purchases.tsx`, `PurchaseOrders.tsx`, `Inventory.tsx` and `StockTransfers.tsx` use location catalogue availability to select products.
+- Purchase receiving at a location and stock transfer logic automatically create the destination location catalogue association where needed.
+
+### Target implication
+Do not change product identity or location association semantics. Add an atomic product-creation operation that creates the product, location association, initial balance and optional opening movement in one transaction. Existing category identity should remain on `catalog_items`; do not make a separate category per location.
+
+## 3. Inventory models and compatibility bridge
+
+### Canonical target candidate
+- `location_inventory_stock`: current location-specific sellable quantity, reorder level and average unit cost.
+- `location_inventory_movements`: location-specific stock movement ledger.
+- `location_non_sellable_stock`: non-sellable stock lifecycle.
+- `location_stocktakes` and `location_stocktake_items`: optional verification sessions and count snapshots.
+
+The location stock balance has a business/location/product unique key. Core location tables have business-aware foreign keys. RLS is enabled on inspected canonical inventory tables.
+
+### Legacy model
+- `inventory_stock`
+- `inventory_movements`
+
+The following compatibility triggers remain active:
+- Legacy `inventory_stock` insert/update → `private.mirror_legacy_stock_to_default_location()`.
+- Legacy `inventory_movements` insert → `private.mirror_legacy_movement_to_default_location()`.
+- Canonical `location_inventory_stock` insert/update at the default location → `private.sync_default_location_stock_to_legacy()`.
+
+No dependent SQL views referencing the two legacy tables were returned by the inspected PostgreSQL dependency query. This does **not** prove there are no application, RPC, trigger, reporting or external dependencies.
+
+### Confirmed application reader
+- `Dashboard.tsx` still reads `inventory_stock` and sums its rows for products/units in stock. Because this legacy table mirrors the default location, the dashboard inventory cards do not currently represent a true all-location business-wide aggregate.
+
+### Confirmed historical/administrative reader
+- `AuditHistory.tsx` contains labels for both legacy and location-aware inventory table names. This is a display mapping, not an active inventory balance read.
+
+### Confirmed legacy database paths
+- The old `private.record_inventory_movement` / public wrapper and old `private.receive_purchase_order` / public wrapper remain in the database.
+- Current `PurchaseReceivingDialog.tsx` calls `receive_purchase_order_at_location`, not the old `receive_purchase_order`.
+- Current `Inventory.tsx` calls `record_location_inventory_movement`, not the old `record_inventory_movement`.
+- Current stock transfers call `transfer_location_stock`.
+
+### Target implication
+The compatibility bridge cannot be removed yet. First move Dashboard to an all-location aggregate from the canonical table, prove no app or database write path depends on legacy RPCs, review activity history and triggers, and reconcile balances/movements. Only then plan a separate legacy retirement migration.
+
+## 4. Current posting paths and transaction boundaries
+
+| Business operation | Current entry point | Current inventory effect | Foundation note |
+|---|---|---|---|
+| Manual receipt/issue/adjustment | Inventory UI → `record_location_inventory_movement` | Canonical location ledger and balance | Controlled RPC; retain as a path until unified posting service is ready |
+| Sale completion | Sales UI → `complete_sale` | Private function writes location balance and movement | Transactional database function; review for shared ledger primitive and discount correctness |
+| Purchase receiving | Receiving dialog → `receive_purchase_order_at_location` | Location catalogue association, location movement/balance and receipt lines | Current UI uses the location-aware path |
+| Customer return | Sales UI → `process_sale_return` | Private return function writes location balance/movement or non-sellable record | Atomic return/settlement operation, but stock logic is implemented separately from the ordinary movement function |
+| Stock transfer | Stock Transfers UI → `transfer_location_stock` | Paired transfer-out/transfer-in movements and both location balances | One product per transfer call; source/destination are locked and validated |
+| Stocktake | Inventory UI → create/set-count/complete/cancel stocktake RPCs | Completion posts variance movements | MA9 is working; preserve as optional verification |
+| Quarantine/damage resolution | Inventory UI → `resolve_location_non_sellable_stock` | Release/write-off lifecycle and stock effect | Restricted role checks; preserve |
+
+### Important design issue
+Several functions independently implement stock posting. Sale completion, return processing, purchase receipt, transfer, manual adjustment and stocktake should eventually converge on one private, transaction-safe posting primitive (or a small family of strongly typed primitives). This must be done incrementally: existing business functions should retain their outer atomic transaction and business-specific validation.
+
+Do not replace working functions with a generic unvalidated JSON posting endpoint.
+
+## 5. Confirmed multi-request UI boundary: sale drafts
+
+`Sales.tsx` currently:
+1. Calls `save_sale` to create/update the draft and its lines.
+2. Separately calls `update_sale_location`.
+
+If the second request fails, the draft remains saved at its previous/default location and the UI reports that the location was not updated.
+
+This is not a posted-stock duplication issue because the sale is still a draft, but it is a partial workflow. A later sales refactor should pass the selected location into an atomic draft-save operation or provide a single database operation that saves the draft and assigns its location.
+
+The Sales UI also parses the overall sale discount, but the current `save_sale` RPC argument list does not include it. The UI's overall discount therefore does not have a complete persistence path. This remains a high-priority pricing integrity correction.
+
+## 6. RLS, function security and table grants
+
+### RLS
+RLS is enabled on the inspected product, location, inventory, sales, returns, transfer and stocktake tables. Read policies use the private business-role helper. Write policies are intentionally limited on many ledger tables; writes are performed through controlled database functions.
+
+### Function shape
+The inspected business-critical private functions use `SECURITY DEFINER` and an empty search path (`SET search_path TO ''`), with schema-qualified table references. Public RPC wrappers commonly use invoker security and delegate to private functions.
+
+The next security pass must still review every function body and grant, not just these samples. In particular, confirm that the private schema is not exposed for direct PostgREST use and that no private helper has an unintended API execution path.
+
+### Privilege defect found and fixed
+A catalog-wide privilege check found that six public tables had unnecessary API-role privileges for `TRUNCATE` and `TRIGGER`, and in some cases `REFERENCES`. One table (`business_expenses`) also granted broad table privileges to `anon` even though its RLS policies were scoped to `authenticated`.
+
+Affected tables:
+- `business_expenses`
+- `business_locations`
+- `location_inventory_movements`
+- `location_inventory_stock`
+- `stock_transfer_items`
+- `stock_transfers`
+
+Applied migration:
+`20261230_000001_restrict_excess_api_table_privileges.sql`
+
+Changes:
+- Revoke all table privileges from `anon` on the six affected tables.
+- Revoke `TRUNCATE`, `TRIGGER` and `REFERENCES` from `authenticated`.
+- Preserve authenticated SELECT on read-only tables.
+- Preserve authenticated INSERT/UPDATE/DELETE on `business_expenses`, still governed by its existing RLS policies.
+- No business data or rows were changed.
+
+Post-migration verification confirmed:
+- `anon` has no INSERT, UPDATE, DELETE, TRUNCATE or TRIGGER privilege on these six tables.
+- `authenticated` has no TRUNCATE or TRIGGER privilege on these six tables.
+- `business_expenses` retains authenticated INSERT/UPDATE/DELETE.
+- The location inventory tables retain authenticated SELECT and no direct authenticated writes.
+
+## 7. Trigger dependency inventory
+
+Relevant active triggers found:
+- `inventory_stock_mirror_default_location`
+- `inventory_movements_mirror_default_location`
+- `location_stock_sync_default_to_legacy`
+- `location_inventory_movements.require_inventory_adjustment_note`
+- `location_catalog_items_sync_category`
+- `sales_assign_location`
+- `purchase_receipts_assign_location`
+- MA5 business activity capture triggers on catalogue, inventory, purchase, sales, returns and transfer records.
+- MA8 capture trigger for non-sellable return items.
+- MA9 activity capture trigger on stocktake item count changes.
+
+These triggers are part of the active behaviour. Do not remove or rewrite them casually. In particular, legacy mirror triggers must remain until the old model is retired in a controlled migration.
+
+## 8. Baseline conclusions and next steps
+
+### Confirmed
+1. Existing product identity and location association design is reusable.
+2. Location-aware stock/balance tables are the correct target foundation.
+3. The old inventory bridge remains active in both directions for the default location.
+4. Dashboard still reads the legacy stock table.
+5. Product creation is split across two requests.
+6. Sale draft save and location assignment are split across two requests.
+7. Overall sale discount is not passed to the current save RPC.
+8. Current UI uses location-aware purchase receiving and manual inventory movement paths.
+9. Several posting functions have duplicated stock-writing logic.
+10. The excess table privileges on six public tables have been corrected and verified.
+
+### Next implementation order
+1. Add a canonical all-location inventory read model and migrate Dashboard off `inventory_stock`.
+2. Build and test the atomic product creation RPC (zero stock and opening stock).
+3. Add direct actual-quantity correction, with reason and server-computed variance.
+4. Refactor stock posting behind shared private primitives while preserving operation-specific validation and atomicity.
+5. Fix sale discount persistence/allocation and sale draft location atomicity.
+6. Build product profile and shared category/location filters.
+7. Complete a full function/RLS/grant audit and only then prepare legacy inventory retirement.
+
+### Explicit hold
+Do not drop `inventory_stock`, `inventory_movements`, their compatibility triggers, or legacy RPCs until the Dashboard and all other dependencies have been moved and the ledger/balance reconciliation is proven.

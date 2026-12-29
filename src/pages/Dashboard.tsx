@@ -42,6 +42,7 @@ interface DashboardReturn {
 }
 
 interface StockRow {
+  catalog_item_id: string
   quantity_on_hand: number | string
 }
 
@@ -140,8 +141,8 @@ export default function Dashboard({ business }: { business?: Business | null }) 
         .gte('expense_date', monthStart),
 
       supabase
-        .from('inventory_stock')
-        .select('quantity_on_hand')
+        .from('business_inventory_summary')
+        .select('catalog_item_id, quantity_on_hand')
         .eq('business_id', business.id),
 
       supabase
@@ -189,9 +190,11 @@ export default function Dashboard({ business }: { business?: Business | null }) 
     0,
   )
   const todayRevenue = todayGrossSales - todayReturns
-  const productsInStock = stockRows.filter(
-    item => Number(item.quantity_on_hand) > 0,
-  ).length
+  const productsInStock = new Set(
+    stockRows
+      .filter(item => Number(item.quantity_on_hand) > 0)
+      .map(item => item.catalog_item_id),
+  ).size
   const totalUnitsInStock = stockRows.reduce(
     (sum, item) => sum + Number(item.quantity_on_hand),
     0,

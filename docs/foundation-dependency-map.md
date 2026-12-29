@@ -183,3 +183,48 @@ These triggers are part of the active behaviour. Do not remove or rewrite them c
 
 ### Explicit hold
 Do not drop `inventory_stock`, `inventory_movements`, their compatibility triggers, or legacy RPCs until the Dashboard and all other dependencies have been moved and the ledger/balance reconciliation is proven.
+
+
+## 9. First foundation implementation completed
+
+The first safe cutover has now been implemented on the upgrade branch and applied to the live database through versioned migrations.
+
+### Canonical business-wide inventory read model
+Migration:
+`20261230_000002_business_inventory_summary_view.sql`
+
+Created `public.business_inventory_summary`:
+- One row per business/product.
+- Aggregates `location_inventory_stock.quantity_on_hand` across all locations.
+- Uses `security_invoker = true`, so the underlying location inventory RLS policies are evaluated for the querying user.
+- Read-only SELECT is granted to authenticated users; anon has no access.
+
+Dashboard change:
+- `Dashboard.tsx` now reads `business_inventory_summary`, not the legacy `inventory_stock`.
+- Product count uses distinct product IDs with a positive aggregated quantity.
+- Total units are summed across all locations.
+- No stock or product data was migrated or rewritten.
+
+### Live aggregate verification
+The live database returned:
+- 7 location balance rows.
+- 5 distinct products.
+- 127.0000 total units across locations.
+- Summary view: 5 product rows, 4 products with positive aggregate stock, 127.0000 total units.
+
+The total quantity agrees between the location-level balances and the business-wide view.
+
+### Read-model privilege verification
+Migration:
+`20261230_000003_tighten_inventory_summary_view_privileges.sql`
+
+The view was explicitly reduced to authenticated SELECT only. Live privilege checks confirmed:
+- anon SELECT: false.
+- authenticated SELECT: true.
+- authenticated TRUNCATE, TRIGGER, REFERENCES and MAINTAIN: false.
+
+### Current state
+- Database migrations `restrict_excess_api_table_privileges`, `business_inventory_summary_view` and `tighten_inventory_summary_view_privileges` are applied.
+- Dashboard source change is committed to this working branch.
+- Vercel preview build is running; it has not yet been confirmed READY.
+- This branch has not been merged into main.

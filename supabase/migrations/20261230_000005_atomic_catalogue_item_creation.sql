@@ -41,7 +41,7 @@ begin
     raise exception 'You do not have permission to add catalogue items for this business.';
   end if;
 
-  if p_item_type not in ('product','service') then
+  if p_item_type is null or p_item_type not in ('product','service') then
     raise exception 'Choose a valid product or service type.';
   end if;
 

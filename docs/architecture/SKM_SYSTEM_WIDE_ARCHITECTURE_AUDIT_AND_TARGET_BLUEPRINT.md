@@ -364,6 +364,16 @@ Business creation initializes a simulated Starter subscription when needed and c
 
 **Target:** Build a centralized entitlement policy contract with canonical keys, scope, units, enforcement mode and counting rules. Every capacity-limited create/restore/invite/import path must enforce its limit server-side under a concurrency-safe lock. Every gated command must enforce feature access server-side. Informational values must be treated as display-only and must never be mistaken for access control. Add boundary and concurrent-request tests for every hard/soft entitlement.
 
+
+### A-15 — No repeatable automated regression-test harness was found
+
+**Severity:** High for a platform with financial and inventory workflows  
+**Evidence:** The current `package.json` exposes `dev`, `build`, `preview` and `typecheck` scripts only. No test runner or browser-test dependency was found in the package manifest, and repository search did not locate Vitest, Jest, Playwright or a committed test suite. Recent verification has relied on build checks, targeted SQL transactions rolled back after testing, and manual preview testing.
+
+**Risk:** Changes to discounts, returns, stock valuation, cash balances, tenant permissions and subscription limits can regress across modules without being detected before deployment.
+
+**Target:** Add layered repeatable tests: pure unit tests for monetary/quantity calculations; database integration tests for transactional commands, RLS and tenant isolation; and end-to-end tests for critical workflows. Every migration that changes a financial/inventory invariant should include regression cases and rollback-safe test data. Keep production data isolated from automated test execution.
+
 ### A-13 — Purchase receipt movement linkage is not mutually exclusive
 
 **Severity:** Medium data-integrity gap  
@@ -721,7 +731,7 @@ The next audit pass should complete the following evidence before finalizing the
 - Verify purchase order partial receipt, supplier invoice matching and supplier return requirements.
 - Audit plan entitlement coverage for every creation and privileged action, including concurrent requests.
 - Inspect database indexes, query plans and data-volume growth risks.
-- Inspect automated tests, CI workflows, deployment environments and production/preview data separation.
+- Confirm CI workflow coverage and production/preview data separation. The current package manifest has no test script or test runner; define and add the approved automated regression harness before major cross-module migrations.
 - Update the domain dependency map and produce a sequenced, testable implementation backlog.
 
 **Architecture acceptance rule:** no module should be redesigned in isolation if its records affect another domain. A workflow is complete only when its authoritative event, linked records, balances, history, reports and failure/retry behaviour remain consistent.

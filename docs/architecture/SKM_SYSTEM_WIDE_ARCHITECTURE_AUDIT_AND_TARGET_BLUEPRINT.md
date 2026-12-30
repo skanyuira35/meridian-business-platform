@@ -259,6 +259,7 @@ Business creation initializes a simulated Starter subscription when needed and c
 
 **Target:** One canonical location-level stock ledger and balance model. Business-wide quantities are derived from location balances. Legacy tables become read-only compatibility during migration, then are retired only after zero live dependencies and reconciled historical balances.
 
+
 ### A-02 — Inventory posting is not fully centralized
 
 **Severity:** High  
@@ -274,6 +275,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** A single internal inventory posting service/core that owns validation, locks, quantity balance, average cost, movement creation, source-event linkage and idempotency. Domain commands (sale, receipt, return, transfer, stocktake, quarantine release) call that core rather than reimplementing arithmetic. Specialized event types remain explicit.
 
+
 ### A-03 — Product profile and product history are missing as a central experience
 
 **Severity:** High  
@@ -282,6 +284,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Duplicate data entry, fragmented history and inconsistent product facts.
 
 **Target:** A single product profile keyed by `catalog_item_id` with identity, category, unit, SKU/barcode, active/archive state, defaults, location stock, reorder levels, cost/valuation, price history and a chronological cross-module activity stream. It should be a read model over authoritative records, not a second source of truth.
+
 
 ### A-04 — Direct browser-side mutations bypass a uniform command boundary
 
@@ -292,6 +295,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** Direct reads remain acceptable through tenant-scoped RLS/read models. All state-changing operations that enforce business invariants or affect multiple records use database command functions. Simple master-data mutations may use direct CRUD only if RLS, constraints, triggers, audit and validation are demonstrably complete and consistent.
 
+
 ### A-05 — Completed transaction immutability needs a formal policy
 
 **Severity:** High  
@@ -300,6 +304,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Historical facts can be silently rewritten, financial records can be removed rather than reversed, and downstream ledgers/reports may change retroactively.
 
 **Target:** Posted business documents are immutable. Corrections use linked adjustment, reversal, credit/debit, attachment or reclassification events. Drafts remain editable. Every correction records reason, actor, timestamp and links to the original event. Existing data may need controlled exceptions with audit history.
+
 
 ### A-06 — Financial model is operational, not a general ledger
 
@@ -310,6 +315,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** Decide whether SKM will add a double-entry accounting core. If yes, define account classes, journals, posting rules, periods, reversals, tax treatment, opening balances and reconciliation before presenting formal P&L/balance-sheet/cash-flow statements. Until then, label current outputs as operational management reports.
 
+
 ### A-07 — Stock transfers are instantaneous completed movements
 
 **Severity:** Medium / decision required  
@@ -318,6 +324,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Cannot represent dispatch in transit, partial receipt, damaged/missing goods in transit, receipt discrepancy or cancellation after dispatch.
 
 **Target decision:** Keep immediate atomic transfer for small businesses if simplicity is the priority, or adopt draft → dispatched → partially received → received/closed with in-transit quantity and discrepancy resolution for advanced operations. Do not add complexity without a clear product need.
+
 
 ### A-08 — Purchase receiving has legacy and location-aware paths
 
@@ -328,6 +335,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** One receiving command requiring an explicit location, one canonical movement link, and one workflow for all supported clients. Preserve legacy historical references during migration but stop new legacy postings.
 
+
 ### A-09 — Security warnings require function-by-function review
 
 **Severity:** High review priority  
@@ -337,6 +345,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** Keep only intentional RPC entry points exposed. Prefer a SECURITY INVOKER public wrapper calling a private SECURITY DEFINER implementation where appropriate. Every exposed command must validate auth, membership, role, business ownership of every referenced ID, input constraints, state transition and entitlement. Add direct RPC negative tests for cross-tenant IDs and unauthorized roles. Review the ownership-transfer function separately.
 
+
 ### A-10 — Documentation is materially out of date
 
 **Severity:** Medium  
@@ -345,6 +354,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Developers and future maintainers can design against a fictional system.
 
 **Target:** After architecture approval, replace README architecture/status sections with links to the current product specification, system architecture, database domain map, migration guide and development/test instructions.
+
 
 ### A-11 — Subscription payment collection is not production-ready
 
@@ -356,62 +366,6 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Target:** Provider-neutral billing integration boundary, checkout/payment intents, immutable provider events, webhook signature validation, idempotent reconciliation, invoice/receipt records, renewal lifecycle, dunning/grace period, cancellation and refund handling. Keep subscription billing currency separate from business transaction currency.
 
 
-### A-14 — Entitlement definitions exceed the server-side enforcement coverage
-
-**Severity:** Critical before paid-plan enforcement is marketed  
-**Evidence:** The live entitlement catalogue defines hard limits for businesses, locations, catalogue items, Starter customers, Starter suppliers and team seats, plus a soft Starter monthly transaction limit. It also defines feature flags for multi-location and stock transfers, but these feature flags use informational enforcement mode. A database function scan found entitlement-table reads in only five command paths: business creation, ownership transfer, location create/update and catalogue creation. The team invitation command does not check the team-seat entitlement. Contact CRUD policies do not enforce customer/supplier counts. The stock-transfer command does not consult the stock-transfer feature flag.
-
-**Risk:** Plan configuration can describe a limit or feature that a direct authenticated API/RPC call may bypass. UI hiding or displaying an entitlement is not enforcement. This undermines fair plan differentiation and subscription integrity.
-
-**Target:** Build a centralized entitlement policy contract with canonical keys, scope, units, enforcement mode and counting rules. Every capacity-limited create/restore/invite/import path must enforce its limit server-side under a concurrency-safe lock. Every gated command must enforce feature access server-side. Informational values must be treated as display-only and must never be mistaken for access control. Add boundary and concurrent-request tests for every hard/soft entitlement.
-
-
-### A-15 — No repeatable automated regression-test harness was found
-
-**Severity:** High for a platform with financial and inventory workflows  
-**Evidence:** The current `package.json` exposes `dev`, `build`, `preview` and `typecheck` scripts only. No test runner or browser-test dependency was found in the package manifest, and repository search did not locate Vitest, Jest, Playwright or a committed test suite. Recent verification has relied on build checks, targeted SQL transactions rolled back after testing, and manual preview testing.
-
-**Risk:** Changes to discounts, returns, stock valuation, cash balances, tenant permissions and subscription limits can regress across modules without being detected before deployment.
-
-**Target:** Add layered repeatable tests: pure unit tests for monetary/quantity calculations; database integration tests for transactional commands, RLS and tenant isolation; and end-to-end tests for critical workflows. Every migration that changes a financial/inventory invariant should include regression cases and rollback-safe test data. Keep production data isolated from automated test execution.
-
-
-### A-16 — Sale draft save and location assignment are separate requests
-
-**Severity:** Medium workflow integrity  
-**Evidence:** The Sales UI first calls `save_sale` and then separately calls `update_sale_location`. If the second request fails, the draft remains saved at its previous/default location even though the UI reports the location update failed.
-
-**Risk:** The draft can persist in a different location from the user's selected intent. This does not post stock because the sale is still a draft, but it creates a partial workflow and can lead to later completion from the wrong location.
-
-**Target:** Include location in the atomic draft-save command or use one command that saves the draft and assigns its location together. Completion must always revalidate the final active location and stock there.
-
-
-### A-17 — Supplier returns and supplier credits are not represented as a first-class workflow
-
-**Severity:** Medium / purchasing completeness  
-**Evidence:** The inspected public schema contains purchase orders, receipts, supplier invoices and supplier invoice payments, but no supplier-return document/lines or supplier credit-note records. No supplier-return route was found in the current application.
-
-**Risk:** Returning defective or excess goods to a supplier would have to be represented through a generic inventory adjustment and/or manual supplier-account correction. That loses the explicit link between the returned goods, original receipt/order, supplier credit and stock valuation.
-
-**Target:** Add a supplier-return document linked to original receipt/order lines, with quantities, reason, location, cost basis, dispatch/credit status and supplier-credit allocation. It must post stock-out through the canonical inventory core and adjust supplier payable/credit records without rewriting the original receipt or invoice.
-
-### A-18 — Team access uses fixed roles; granular permission policy is not yet modelled
-
-**Severity:** Medium / enterprise readiness  
-**Evidence:** `business_memberships.role` is constrained to `owner`, `admin`, `manager`, `accountant` and `staff`. No custom role/permission tables were found in the inspected public schema. The `permissions.level` entitlement is informational.
-
-**Risk:** Businesses with more specialized responsibilities may need to grant or restrict individual actions without promoting a member to a broad role. The current role model may be insufficient for advanced approval chains and location-scoped access.
-
-**Target:** Keep the existing fixed roles as safe presets. If custom permissions are approved, add a server-enforced permission policy model with business/location scope, explicit action keys, role templates, approval limits and auditable role changes. Do not implement UI-only permission switches.
-
-### A-13 — Purchase receipt movement linkage is not mutually exclusive
-
-**Severity:** Medium data-integrity gap  
-**Evidence:** `purchase_receipt_items` contains nullable `inventory_movement_id` and `location_inventory_movement_id` columns with foreign keys, but no check constraint requiring exactly one reference. The two receiving RPCs populate different references.
-
-**Risk:** A malformed or future write path can create a receipt line with no inventory movement reference or both references populated, weakening the guarantee that each receipt line corresponds to exactly one stock posting.
-
-**Target:** After legacy receiving is retired and historical rows are reconciled, require exactly one canonical location movement reference for each new receipt line. Historical legacy rows should remain traceable without being rewritten blindly.
 
 ### A-12 — Read-model and query ownership need standardization
 
@@ -432,6 +386,69 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 - Location-aware purchase receiving delegates to the shared posting core; legacy purchase receiving still uses the legacy posting function.
 - The public SECURITY DEFINER warnings should be addressed by a deliberate API-boundary policy. Where a public wrapper only delegates to a private command, prefer an invoker wrapper plus a private definer implementation when the required semantics permit it. Keep a definer entry point only where explicitly justified and tested.
 - The seven flagged functions should receive negative tests for non-members, wrong roles, foreign-business IDs, inactive locations, and malformed state transitions. The current function-body review is not a substitute for those runtime tests.
+
+
+### A-13 — Purchase receipt movement linkage is not mutually exclusive
+
+**Severity:** Medium data-integrity gap  
+**Evidence:** `purchase_receipt_items` contains nullable `inventory_movement_id` and `location_inventory_movement_id` columns with foreign keys, but no check constraint requiring exactly one reference. The two receiving RPCs populate different references.
+
+**Risk:** A malformed or future write path can create a receipt line with no inventory movement reference or both references populated, weakening the guarantee that each receipt line corresponds to exactly one stock posting.
+
+**Target:** After legacy receiving is retired and historical rows are reconciled, require exactly one canonical location movement reference for each new receipt line. Historical legacy rows should remain traceable without being rewritten blindly.
+
+
+### A-14 — Entitlement definitions exceed the server-side enforcement coverage
+
+**Severity:** Critical before paid-plan enforcement is marketed  
+**Evidence:** The live entitlement catalogue defines hard limits for businesses, locations, catalogue items, Starter customers, Starter suppliers and team seats, plus a soft Starter monthly transaction limit. It also defines feature flags for multi-location and stock transfers, but these feature flags use informational enforcement mode. A database function scan found entitlement-table reads in only five command paths: business creation, ownership transfer, location create/update and catalogue creation. The team invitation command does not check the team-seat entitlement. Contact CRUD policies do not enforce customer/supplier counts. The stock-transfer command does not consult the stock-transfer feature flag.
+
+**Risk:** Plan configuration can describe a limit or feature that a direct authenticated API/RPC call may bypass. UI hiding or displaying an entitlement is not enforcement. This undermines fair plan differentiation and subscription integrity.
+
+**Target:** Build a centralized entitlement policy contract with canonical keys, scope, units, enforcement mode and counting rules. Every capacity-limited create/restore/invite/import path must enforce its limit server-side under a concurrency-safe lock. Every gated command must enforce feature access server-side. Informational values must be treated as display-only and must never be mistaken for access control. Add boundary and concurrent-request tests for every hard/soft entitlement.
+
+
+
+### A-15 — No repeatable automated regression-test harness was found
+
+**Severity:** High for a platform with financial and inventory workflows  
+**Evidence:** The current `package.json` exposes `dev`, `build`, `preview` and `typecheck` scripts only. No test runner or browser-test dependency was found in the package manifest, and repository search did not locate Vitest, Jest, Playwright or a committed test suite. Recent verification has relied on build checks, targeted SQL transactions rolled back after testing, and manual preview testing.
+
+**Risk:** Changes to discounts, returns, stock valuation, cash balances, tenant permissions and subscription limits can regress across modules without being detected before deployment.
+
+**Target:** Add layered repeatable tests: pure unit tests for monetary/quantity calculations; database integration tests for transactional commands, RLS and tenant isolation; and end-to-end tests for critical workflows. Every migration that changes a financial/inventory invariant should include regression cases and rollback-safe test data. Keep production data isolated from automated test execution.
+
+
+
+### A-16 — Sale draft save and location assignment are separate requests
+
+**Severity:** Medium workflow integrity  
+**Evidence:** The Sales UI first calls `save_sale` and then separately calls `update_sale_location`. If the second request fails, the draft remains saved at its previous/default location even though the UI reports the location update failed.
+
+**Risk:** The draft can persist in a different location from the user's selected intent. This does not post stock because the sale is still a draft, but it creates a partial workflow and can lead to later completion from the wrong location.
+
+**Target:** Include location in the atomic draft-save command or use one command that saves the draft and assigns its location together. Completion must always revalidate the final active location and stock there.
+
+
+
+### A-17 — Supplier returns and supplier credits are not represented as a first-class workflow
+
+**Severity:** Medium / purchasing completeness  
+**Evidence:** The inspected public schema contains purchase orders, receipts, supplier invoices and supplier invoice payments, but no supplier-return document/lines or supplier credit-note records. No supplier-return route was found in the current application.
+
+**Risk:** Returning defective or excess goods to a supplier would have to be represented through a generic inventory adjustment and/or manual supplier-account correction. That loses the explicit link between the returned goods, original receipt/order, supplier credit and stock valuation.
+
+**Target:** Add a supplier-return document linked to original receipt/order lines, with quantities, reason, location, cost basis, dispatch/credit status and supplier-credit allocation. It must post stock-out through the canonical inventory core and adjust supplier payable/credit records without rewriting the original receipt or invoice.
+
+
+### A-18 — Team access uses fixed roles; granular permission policy is not yet modelled
+
+**Severity:** Medium / enterprise readiness  
+**Evidence:** `business_memberships.role` is constrained to `owner`, `admin`, `manager`, `accountant` and `staff`. No custom role/permission tables were found in the inspected public schema. The `permissions.level` entitlement is informational.
+
+**Risk:** Businesses with more specialized responsibilities may need to grant or restrict individual actions without promoting a member to a broad role. The current role model may be insufficient for advanced approval chains and location-scoped access.
+
+**Target:** Keep the existing fixed roles as safe presets. If custom permissions are approved, add a server-enforced permission policy model with business/location scope, explicit action keys, role templates, approval limits and auditable role changes. Do not implement UI-only permission switches.
 
 
 ---

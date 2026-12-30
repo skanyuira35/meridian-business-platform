@@ -354,6 +354,16 @@ Business creation initializes a simulated Starter subscription when needed and c
 
 **Target:** Provider-neutral billing integration boundary, checkout/payment intents, immutable provider events, webhook signature validation, idempotent reconciliation, invoice/receipt records, renewal lifecycle, dunning/grace period, cancellation and refund handling. Keep subscription billing currency separate from business transaction currency.
 
+
+### A-14 — Entitlement definitions exceed the server-side enforcement coverage
+
+**Severity:** Critical before paid-plan enforcement is marketed  
+**Evidence:** The live entitlement catalogue defines hard limits for businesses, locations, catalogue items, Starter customers, Starter suppliers and team seats, plus a soft Starter monthly transaction limit. It also defines feature flags for multi-location and stock transfers, but these feature flags use informational enforcement mode. A database function scan found entitlement-table reads in only five command paths: business creation, ownership transfer, location create/update and catalogue creation. The team invitation command does not check the team-seat entitlement. Contact CRUD policies do not enforce customer/supplier counts. The stock-transfer command does not consult the stock-transfer feature flag.
+
+**Risk:** Plan configuration can describe a limit or feature that a direct authenticated API/RPC call may bypass. UI hiding or displaying an entitlement is not enforcement. This undermines fair plan differentiation and subscription integrity.
+
+**Target:** Build a centralized entitlement policy contract with canonical keys, scope, units, enforcement mode and counting rules. Every capacity-limited create/restore/invite/import path must enforce its limit server-side under a concurrency-safe lock. Every gated command must enforce feature access server-side. Informational values must be treated as display-only and must never be mistaken for access control. Add boundary and concurrent-request tests for every hard/soft entitlement.
+
 ### A-13 — Purchase receipt movement linkage is not mutually exclusive
 
 **Severity:** Medium data-integrity gap  
@@ -677,7 +687,7 @@ This is a dependency sequence, not authorization to begin coding. Final prioriti
 - Cross-location and consolidated reporting.
 
 ### Foundation 5 — Platform readiness
-- Central entitlement service and concurrency tests.
+- Central entitlement service and concurrency tests across every configured hard/soft capacity and feature flag.
 - Real subscription payment provider integration.
 - Imports, exports, backup and restore.
 - Notifications, integrations and operational support tooling.

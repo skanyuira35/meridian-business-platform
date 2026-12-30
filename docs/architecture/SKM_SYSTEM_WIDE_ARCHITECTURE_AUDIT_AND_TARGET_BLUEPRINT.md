@@ -261,6 +261,7 @@ Business creation initializes a simulated Starter subscription when needed and c
 
 
 
+
 ### A-02 — Inventory posting is not fully centralized
 
 **Severity:** High  
@@ -278,6 +279,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-03 — Product profile and product history are missing as a central experience
 
 **Severity:** High  
@@ -286,6 +288,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Duplicate data entry, fragmented history and inconsistent product facts.
 
 **Target:** A single product profile keyed by `catalog_item_id` with identity, category, unit, SKU/barcode, active/archive state, defaults, location stock, reorder levels, cost/valuation, price history and a chronological cross-module activity stream. It should be a read model over authoritative records, not a second source of truth.
+
 
 
 
@@ -300,6 +303,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-05 — Completed transaction immutability needs a formal policy
 
 **Severity:** High  
@@ -308,6 +312,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Historical facts can be silently rewritten, financial records can be removed rather than reversed, and downstream ledgers/reports may change retroactively.
 
 **Target:** Posted business documents are immutable. Corrections use linked adjustment, reversal, credit/debit, attachment or reclassification events. Drafts remain editable. Every correction records reason, actor, timestamp and links to the original event. Existing data may need controlled exceptions with audit history.
+
 
 
 
@@ -322,6 +327,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-07 — Stock transfers are instantaneous completed movements
 
 **Severity:** Medium / decision required  
@@ -330,6 +336,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Cannot represent dispatch in transit, partial receipt, damaged/missing goods in transit, receipt discrepancy or cancellation after dispatch.
 
 **Target decision:** Keep immediate atomic transfer for small businesses if simplicity is the priority, or adopt draft → dispatched → partially received → received/closed with in-transit quantity and discrepancy resolution for advanced operations. Do not add complexity without a clear product need.
+
 
 
 
@@ -344,6 +351,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-09 — Security warnings require function-by-function review
 
 **Severity:** High review priority  
@@ -352,6 +360,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** A function can bypass table RLS by design. An incomplete role/tenant check can expose or mutate another business's data.
 
 **Target:** Keep only intentional RPC entry points exposed. Prefer a SECURITY INVOKER public wrapper calling a private SECURITY DEFINER implementation where appropriate. Every exposed command must validate auth, membership, role, business ownership of every referenced ID, input constraints, state transition and entitlement. Add direct RPC negative tests for cross-tenant IDs and unauthorized roles. Review the ownership-transfer function separately.
+
 
 
 
@@ -366,6 +375,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-11 — Subscription payment collection is not production-ready
 
 **Severity:** Critical before paid launch  
@@ -374,6 +384,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** A displayed paid plan may not correspond to a reconciled provider payment; duplicate webhook events, failed renewals, refunds, chargebacks and cancellation may not be represented.
 
 **Target:** Provider-neutral billing integration boundary, checkout/payment intents, immutable provider events, webhook signature validation, idempotent reconciliation, invoice/receipt records, renewal lifecycle, dunning/grace period, cancellation and refund handling. Keep subscription billing currency separate from business transaction currency.
+
 
 
 
@@ -400,6 +411,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-13 — Purchase receipt movement linkage is not mutually exclusive
 
 **Severity:** Medium data-integrity gap  
@@ -411,6 +423,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-14 — Entitlement definitions exceed the server-side enforcement coverage
 
 **Severity:** Critical before paid-plan enforcement is marketed  
@@ -419,6 +432,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Plan configuration can describe a limit or feature that a direct authenticated API/RPC call may bypass. UI hiding or displaying an entitlement is not enforcement. This undermines fair plan differentiation and subscription integrity.
 
 **Target:** Build a centralized entitlement policy contract with canonical keys, scope, units, enforcement mode and counting rules. Every capacity-limited create/restore/invite/import path must enforce its limit server-side under a concurrency-safe lock. Every gated command must enforce feature access server-side. Informational values must be treated as display-only and must never be mistaken for access control. Add boundary and concurrent-request tests for every hard/soft entitlement.
+
 
 
 
@@ -435,6 +449,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-16 — Sale draft save and location assignment are separate requests
 
 **Severity:** Medium workflow integrity  
@@ -443,6 +458,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** The draft can persist in a different location from the user's selected intent. This does not post stock because the sale is still a draft, but it creates a partial workflow and can lead to later completion from the wrong location.
 
 **Target:** Include location in the atomic draft-save command or use one command that saves the draft and assigns its location together. Completion must always revalidate the final active location and stock there.
+
 
 
 
@@ -458,6 +474,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 
 
+
 ### A-18 — Team access uses fixed roles; granular permission policy is not yet modelled
 
 **Severity:** Medium / enterprise readiness  
@@ -466,6 +483,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** Businesses with more specialized responsibilities may need to grant or restrict individual actions without promoting a member to a broad role. The current role model may be insufficient for advanced approval chains and location-scoped access.
 
 **Target:** Keep the existing fixed roles as safe presets. If custom permissions are approved, add a server-enforced permission policy model with business/location scope, explicit action keys, role templates, approval limits and auditable role changes. Do not implement UI-only permission switches.
+
 
 
 
@@ -480,6 +498,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Target:** Require a stable client command/idempotency key for every money-moving or stock-moving operation that may be retried. Persist command identity and result atomically with the business event. A repeated key with the same payload returns the original result; the same key with a different payload is rejected. Provider webhooks must use the provider's event ID as their idempotency identity.
 
 
+
 ### A-20 — Expense edits and deletion rewrite posted cash history
 
 **Severity:** High financial integrity  
@@ -488,6 +507,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Risk:** A historical expense and its cash effect can disappear or be rewritten after the fact. The audit trigger records the table changes, but an audit log is not a substitute for an immutable financial event and a reversal trail.
 
 **Target:** Define an expense lifecycle: draft → posted/paid or approved/unpaid → settled, with void/reversal and correction events. Posted cash movements must not be deleted or overwritten. Corrections create a linked reversal and replacement event. If SKM intends expenses always to be immediately paid, enforce that invariant server-side and still preserve immutable posted records.
+
 
 
 ### A-21 — Payment reporting conflates tender method and cash-account movement
@@ -500,6 +520,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Target:** Define separate metrics: total payments received by tender method; payments posted to SKM cash/bank/mobile-money accounts; unallocated/external payments; and store-credit redemption. Rename the current metric to "Payments received" unless it is narrowed to a documented tender/account definition. Reconcile report totals to payment records and cash transactions separately.
 
 
+
 ### A-22 — Subscription billing has no payment-integration event model yet
 
 **Severity:** Critical before paid launch  
@@ -510,14 +531,26 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 **Target:** Add a provider-neutral billing transaction domain: checkout/payment attempts, provider customer and subscription references, invoice/receipt documents, immutable provider event inbox with signature verification and idempotent processing, payment allocation, refund/dispute events, renewal/dunning lifecycle and reconciliation. Subscription status and entitlements should change only after verified billing events or approved manual actions.
 
 
+
 ### A-23 — Financial event history lacks a shared correlation identifier
 
 **Severity:** Medium operational support and auditability  
-**Evidence:** Business activity logs capture individual table changes, while linked financial rows use source type/source ID for some cash events. The inspected activity-log schema and payment records do not expose a common command/correlation ID spanning a sale payment, cash transaction, sale balance update and audit entries.
+**Evidence:** `business_activity_logs` does include a nullable `request_id`, populated from the database request context, so changes made within one PostgREST request can already be correlated in the audit stream. However, the request ID is not stored on the originating financial documents, payment rows or cash transactions, and multi-request user workflows (such as saving a sale draft then separately changing its location) do not share a durable command ID.
 
-**Risk:** When investigating a partial failure, support staff must reconstruct which table changes belong to one user action using timestamps and foreign keys. That becomes harder when workflows span multiple records or provider callbacks.
+**Risk:** The existing request ID helps correlate database changes inside one RPC request, but it cannot reliably connect a multi-request user action, a later retry or a provider callback to the original business command. Support staff may still need to reconstruct the lifecycle using timestamps and foreign keys.
 
-**Target:** Generate one command/event correlation ID per business operation and carry it through the originating document, payment, cash posting, inventory movement, audit event and external provider event where applicable. This should complement, not replace, explicit foreign keys.
+**Target:** Preserve the existing audit `request_id` and add a durable command/event correlation ID for the business operation. Carry it through the originating document, payment, cash posting, inventory movement, audit event and external provider event where applicable. This should complement, not replace, explicit foreign keys.
+
+
+
+### A-24 — Report periods mix transaction dates, sales cohorts and current balances
+
+**Severity:** High reporting correctness  
+**Evidence:** The Reports page filters sales by `sale_date`, returns by `processed_at`, purchase orders by `order_date` and expenses by `expense_date`, but applies only a lower-bound date and no upper-bound end date. It then loads every payment for the selected sales, without filtering by `sale_payments.received_at`. The "Payments received" metric therefore includes payments received after the selected report period if they relate to a sale created during that period. The outstanding metric is calculated from current sale/payment/return totals, not a historical balance as of the end of the selected period. Purchase totals are based on purchase-order totals and order dates, including partially received orders, rather than actual receipt events.
+
+**Risk:** A report labelled as a period summary can mix events from different periods and present today's outstanding balances as though they were period-end balances. Future-dated records can also enter the result because no upper bound is applied. Users may make decisions from figures that do not share a consistent date basis.
+
+**Target:** Define each report metric's date basis explicitly: sale date, payment received date, return processed date, purchase order date, goods-received date, invoice date, expense date or balance-as-of date. Use inclusive start/exclusive end boundaries in the business timezone, including a timezone policy per business. Build separate event-period and cohort reports where both are useful. For historical outstanding balances, reconstruct the balance from events up to the period end rather than reading the current balance. Purchase spend/stock receipts should use actual receipt and supplier invoice events, not order totals alone.
 
 ---
 

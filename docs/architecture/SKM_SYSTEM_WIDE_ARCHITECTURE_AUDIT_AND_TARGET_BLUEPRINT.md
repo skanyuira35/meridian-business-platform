@@ -704,6 +704,26 @@ Observations:
 - Current role checks are business-wide. They do not restrict a member to one location.
 - These differences may be intentional, but they should be documented as explicit role presets and tested consistently across UI and RPC entry points.
 
+
+### 5.4 Cross-module workflow atomicity and recovery map
+
+| Workflow | Current transaction boundary | Recovery/retry observation |
+|---|---|---|
+| Save sale draft | Sale header and sale lines are saved in one RPC; location assignment is a second RPC from the UI | A location update failure can leave the draft saved at its previous location. |
+| Complete sale | Sale state/receipt number and stock issue movements occur in one database transaction | State transition prevents completing the same draft twice. |
+| Record sale payment to account | Payment row, sale paid total and cash income row are written in one RPC transaction | No caller idempotency key; retry can create a second payment if outstanding balance permits. |
+| Record sale payment without account | Payment row and sale paid total are written in one RPC transaction | Does not post to a SKM cash account; must remain distinguishable from account-reconciled payment. |
+| Process sale return | Return header/lines, restock or non-sellable capture, refund cash row or credit note are in one RPC transaction | Return quantities constrain repeats, but no stable caller idempotency key returns the original result after a lost response. |
+| Redeem customer credit | Sale payment, sale paid total, credit-note remaining value and redemption record are written in one RPC transaction | Credit note is row-locked, but no caller idempotency key; a repeated smaller redemption can still succeed if balance remains. |
+| Receive purchase order | Receipt header/lines, inventory postings, received quantities and order status are in one RPC transaction | Receipt number uniqueness blocks an identical receipt-number retry, but does not return the original result as an idempotent response. |
+| Record supplier payment to account | Supplier payment row, invoice paid total/status and cash expense row are written in one RPC transaction | No caller idempotency key; repeated call can create a second payment if invoice balance permits. |
+| Record expense | Expense row and linked cash transaction are synchronized by a database trigger in the same transaction | Atomic at write time, but update/delete can rewrite/remove the historic cash event. |
+| Manual cash movement | One cash transaction row is inserted in one RPC transaction | No caller idempotency key. |
+| Transfer between cash accounts | Paired transfer-out/transfer-in rows are inserted in one RPC transaction with a shared transfer group | Atomic pair, but no caller idempotency key; retry with a new transfer group can post a second transfer. |
+| Subscription plan/add-on request | Request workflow is handled by database RPCs and stored in request/event tables | No real provider charge/renewal lifecycle exists yet; approval is not payment settlement. |
+
+The central lesson: database transaction atomicity is already good in several core commands. The missing layer is durable command identity and replay-safe results. A transaction can be perfectly atomic and still be applied twice if a client retries it as a new command after losing the first response.
+
 ---
 
 ## 6. Target architecture principles

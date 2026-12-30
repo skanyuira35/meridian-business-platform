@@ -321,7 +321,7 @@ Business creation initializes a simulated Starter subscription when needed and c
 ### A-08 — Purchase receiving has legacy and location-aware paths
 
 **Severity:** High until legacy dependency is removed  
-**Evidence:** `receive_purchase_order` writes legacy stock through `record_inventory_movement`; `receive_purchase_order_at_location` writes location stock through the shared core. Receipt item schema has nullable links for both legacy and location movement IDs.
+**Evidence:** `receive_purchase_order` writes legacy stock through `record_inventory_movement`; `receive_purchase_order_at_location` writes location stock through the shared core. Receipt item schema has nullable links for both legacy and location movement IDs. Its current constraints do not enforce that exactly one of those two movement references is populated, so the schema can represent an ambiguous receipt line even though the current RPC paths populate one or the other.
 
 **Risk:** Different receiving paths can result in distinct stock behaviour and two possible movement references.
 
@@ -354,6 +354,15 @@ Business creation initializes a simulated Starter subscription when needed and c
 
 **Target:** Provider-neutral billing integration boundary, checkout/payment intents, immutable provider events, webhook signature validation, idempotent reconciliation, invoice/receipt records, renewal lifecycle, dunning/grace period, cancellation and refund handling. Keep subscription billing currency separate from business transaction currency.
 
+### A-13 — Purchase receipt movement linkage is not mutually exclusive
+
+**Severity:** Medium data-integrity gap  
+**Evidence:** `purchase_receipt_items` contains nullable `inventory_movement_id` and `location_inventory_movement_id` columns with foreign keys, but no check constraint requiring exactly one reference. The two receiving RPCs populate different references.
+
+**Risk:** A malformed or future write path can create a receipt line with no inventory movement reference or both references populated, weakening the guarantee that each receipt line corresponds to exactly one stock posting.
+
+**Target:** After legacy receiving is retired and historical rows are reconciled, require exactly one canonical location movement reference for each new receipt line. Historical legacy rows should remain traceable without being rewritten blindly.
+
 ### A-12 — Read-model and query ownership need standardization
 
 **Severity:** Medium  
@@ -362,6 +371,18 @@ Business creation initializes a simulated Starter subscription when needed and c
 **Risk:** Different pages can calculate the same metric differently, expensive multi-query aggregation can grow, and historical reports can change as business records are edited.
 
 **Target:** Define canonical read models for product profile, location inventory, business-wide inventory, sales performance, customer/supplier balances, cash balances and management reporting. Each metric must document its source events, filters, timezone, reversal treatment and update semantics.
+
+
+### 5.1 Additional security and integrity observations from the second pass
+
+- RLS is enabled on the inspected public business tables. The dominant pattern is authenticated SELECT access guarded by `private.has_business_role`, with transactional writes routed through RPCs. Catalogue items/categories, contacts, expenses and some profile records have direct CRUD policies and therefore remain part of the direct-mutation audit.
+- The inspected avatar storage policies scope upload/read/update/delete to the authenticated user's own folder in the `profile-avatars` bucket.
+- The business-creation function was inspected beyond its initial declaration: it serializes creation attempts with a user-scoped advisory lock, initializes/retrieves the billing account and simulated Starter subscription, reads the hard `businesses.max` entitlement, counts active owned businesses, and rejects creation at capacity. This is already implemented; the old roadmap statement claiming the RPC does not enforce the limit is stale.
+- Stocktake completion validates that every product has been counted, locks affected balances in catalogue order, verifies that the snapshot has not changed, and routes variances through `record_location_inventory_movement`. That wrapper delegates to the shared location posting core. Stocktake completion is therefore more centralized than returns, transfers and quarantine release.
+- Location-aware purchase receiving delegates to the shared posting core; legacy purchase receiving still uses the legacy posting function.
+- The public SECURITY DEFINER warnings should be addressed by a deliberate API-boundary policy. Where a public wrapper only delegates to a private command, prefer an invoker wrapper plus a private definer implementation when the required semantics permit it. Keep a definer entry point only where explicitly justified and tested.
+- The seven flagged functions should receive negative tests for non-members, wrong roles, foreign-business IDs, inactive locations, and malformed state transitions. The current function-body review is not a substitute for those runtime tests.
+
 
 ---
 

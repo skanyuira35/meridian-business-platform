@@ -1139,3 +1139,21 @@ Each implementation unit should include database migration, UI workflow, permiss
 - Resolve the open architecture decisions in Section 12, then update the detailed domain dependency map and produce a sequenced, testable implementation backlog.
 
 **Architecture acceptance rule:** no module should be redesigned in isolation if its records affect another domain. A workflow is complete only when its authoritative event, linked records, balances, history, reports and failure/retry behaviour remain consistent.
+
+
+---
+
+## 16. Final verification pass supplement
+
+The next verification pass is recorded separately in [SKM Final Verification Pass](./SKM_FINAL_VERIFICATION_PASS.md). It captures the live inventory movement sample, permission/function inspection, purchase and supplier lifecycle evidence, CI workflow review, Vercel environment isolation findings, and the updated implementation dependency order.
+
+Key additional findings:
+- Inventory transfer row locks are acquired in source/destination order; opposing-direction concurrent transfers may deadlock and should use deterministic lock ordering.
+- Some opening and receipt movements have unknown unit cost. The product must distinguish unknown cost from zero cost in valuation and reporting.
+- Return restock and quarantine release remain specialized posting paths outside the shared location movement core.
+- No supplier-return/purchase-return tables currently exist.
+- CI exists as `.github/workflows/meridian-ci.yml`, but only runs typecheck, build and PWA artifact checks; no automated test runner or database/RLS regression suite exists.
+- Vercel Preview and Production currently share the configured Supabase URL/anonymous-key environment variables; a separate Preview database was not identified.
+- Authenticated cross-business and role-negative runtime tests remain unexecuted and are a release-approval gate.
+
+The supplement does not authorize feature coding, schema changes, production configuration changes or branch merge.

@@ -253,9 +253,9 @@ Business creation initializes a simulated Starter subscription when needed and c
 ### A-01 — Dual inventory models remain active
 
 **Severity:** Critical architectural debt  
-**Evidence:** Both legacy and location-aware tables exist; default-location compatibility triggers remain; legacy and location-aware posting functions coexist; legacy purchase-receiving RPC remains.
+**Evidence:** Both legacy and location-aware tables exist. The balance compatibility triggers are bidirectional for the default location (`inventory_stock` → default `location_inventory_stock`, and default `location_inventory_stock` → `inventory_stock`). Movement compatibility is only one-way: legacy `inventory_movements` rows are copied into the default location ledger, but location-aware movements are not mirrored back into the legacy movement table. Legacy and location-aware posting functions coexist, and a legacy purchase-receiving RPC remains.
 
-**Risk:** A future caller may update the wrong balance model, reports may disagree, or a compatibility trigger may duplicate or misdirect a movement. New features may accidentally reintroduce legacy writes.
+**Risk:** A future caller may update the wrong balance model, reports may disagree, or a compatibility trigger may duplicate or misdirect a movement. Legacy consumers of `inventory_movements` already cannot see the full default-location movement history. New features may accidentally reintroduce legacy writes.
 
 **Target:** One canonical location-level stock ledger and balance model. Business-wide quantities are derived from location balances. Legacy tables become read-only compatibility during migration, then are retired only after zero live dependencies and reconciled historical balances.
 
@@ -660,7 +660,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 ### 5.2 Read-only live financial reconciliation snapshot
 
-A read-only consistency check was run against the current live database after tracing the payment, return and cash-account paths. At the time of the check:
+A read-only consistency check was run against the current live database after tracing the payment, return and cash-account paths. A separate inventory comparison was also run. At the time of the checks:
 
 - Sale header `amount_paid_minor` matched the sum of its sale payment rows for all inspected sales.
 - Supplier invoice `amount_paid_minor` matched the sum of supplier invoice payment rows.
@@ -670,8 +670,11 @@ A read-only consistency check was run against the current live database after tr
 - Expense-to-cash-transaction links were consistent.
 - Every return with a positive refund had a matching sale-refund cash transaction.
 - No orphaned source-linked cash transactions were found.
+- Legacy and default-location stock balances matched for every compared product (zero balance mismatches in either direction).
+- The location-aware inventory total was 322 units versus 315 units in legacy inventory; the seven-unit difference was held outside the default location and is expected when the legacy model only represents the default location.
+- The location ledger contained 26 default-location movements, while the legacy movement table contained only 5 rows. This confirms that the movement-history mirror is one-way and legacy history is incomplete.
 
-All discrepancy counts returned zero. This is a snapshot of current stored data, not proof against future retry/concurrency defects and not a substitute for automated ongoing reconciliation. No records were modified by these checks.
+All financial discrepancy counts and default-location balance discrepancy counts returned zero. This is a snapshot of current stored data, not proof against future retry/concurrency defects and not a substitute for automated ongoing reconciliation. No records were modified by these checks.
 
 
 ### 5.3 Current role enforcement snapshot

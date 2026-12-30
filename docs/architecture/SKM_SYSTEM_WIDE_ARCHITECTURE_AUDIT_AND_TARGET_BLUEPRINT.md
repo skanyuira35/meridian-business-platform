@@ -385,6 +385,25 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** Include location in the atomic draft-save command or use one command that saves the draft and assigns its location together. Completion must always revalidate the final active location and stock there.
 
+
+### A-17 — Supplier returns and supplier credits are not represented as a first-class workflow
+
+**Severity:** Medium / purchasing completeness  
+**Evidence:** The inspected public schema contains purchase orders, receipts, supplier invoices and supplier invoice payments, but no supplier-return document/lines or supplier credit-note records. No supplier-return route was found in the current application.
+
+**Risk:** Returning defective or excess goods to a supplier would have to be represented through a generic inventory adjustment and/or manual supplier-account correction. That loses the explicit link between the returned goods, original receipt/order, supplier credit and stock valuation.
+
+**Target:** Add a supplier-return document linked to original receipt/order lines, with quantities, reason, location, cost basis, dispatch/credit status and supplier-credit allocation. It must post stock-out through the canonical inventory core and adjust supplier payable/credit records without rewriting the original receipt or invoice.
+
+### A-18 — Team access uses fixed roles; granular permission policy is not yet modelled
+
+**Severity:** Medium / enterprise readiness  
+**Evidence:** `business_memberships.role` is constrained to `owner`, `admin`, `manager`, `accountant` and `staff`. No custom role/permission tables were found in the inspected public schema. The `permissions.level` entitlement is informational.
+
+**Risk:** Businesses with more specialized responsibilities may need to grant or restrict individual actions without promoting a member to a broad role. The current role model may be insufficient for advanced approval chains and location-scoped access.
+
+**Target:** Keep the existing fixed roles as safe presets. If custom permissions are approved, add a server-enforced permission policy model with business/location scope, explicit action keys, role templates, approval limits and auditable role changes. Do not implement UI-only permission switches.
+
 ### A-13 — Purchase receipt movement linkage is not mutually exclusive
 
 **Severity:** Medium data-integrity gap  

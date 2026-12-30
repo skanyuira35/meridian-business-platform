@@ -8,7 +8,7 @@
 **Audit branch:** `skm-upgrade/architecture-blueprint`  
 **Database:** Supabase project `azvsveuautqehaxodruw`
 
-> This document records verified current-state observations and proposes a target architecture. It is not approval to run migrations, remove legacy tables, change production behaviour, or merge the upgrade branch. Any unverified behaviour is explicitly marked for follow-up.
+> This document records verified current-state observations and proposes a system-wide target architecture. It complements the detailed [target database architecture blueprint](../target-database-architecture-blueprint.md), [foundation dependency map](../foundation-dependency-map.md), and [inventory posting foundation plan](../inventory-posting-foundation-plan.md); it does not replace their domain-level implementation detail. It is not approval to run migrations, remove legacy tables, change production behaviour, or merge the upgrade branch. Any unverified behaviour is explicitly marked for follow-up.
 
 ---
 
@@ -266,8 +266,9 @@ Business creation initializes a simulated Starter subscription when needed and c
 - sale returns restock directly;
 - quarantine release directly changes balance and inserts a receipt movement;
 - transfers directly change both balances and insert two movements;
-- catalogue opening stock directly inserts balance and opening movement;
-- stocktake completion has its own reconciliation path.
+- catalogue opening stock directly inserts balance and opening movement.
+
+Stocktake completion is already better aligned: it validates the snapshot, then routes variance movements through the guarded location-movement wrapper and shared core.
 
 **Risk:** Average-cost rounding, movement semantics, locking order, duplicate protection and balance updates can drift between workflows.
 
@@ -321,7 +322,7 @@ Business creation initializes a simulated Starter subscription when needed and c
 ### A-08 — Purchase receiving has legacy and location-aware paths
 
 **Severity:** High until legacy dependency is removed  
-**Evidence:** `receive_purchase_order` writes legacy stock through `record_inventory_movement`; `receive_purchase_order_at_location` writes location stock through the shared core. Receipt item schema has nullable links for both legacy and location movement IDs. Its current constraints do not enforce that exactly one of those two movement references is populated, so the schema can represent an ambiguous receipt line even though the current RPC paths populate one or the other.
+**Evidence:** `receive_purchase_order` remains as a legacy RPC that writes legacy stock through `record_inventory_movement`; `receive_purchase_order_at_location` writes location stock through the shared core. The current Purchase Receiving UI calls only the location-aware RPC, and the current Inventory UI calls only `record_location_inventory_movement`; no current frontend call to the legacy receiving/movement RPCs was found. External or older-client dependencies still need to be ruled out. Receipt item schema has nullable links for both legacy and location movement IDs. Its current constraints do not enforce that exactly one of those two movement references is populated, so the schema can represent an ambiguous receipt line even though the current RPC paths populate one or the other.
 
 **Risk:** Different receiving paths can result in distinct stock behaviour and two possible movement references.
 
@@ -373,6 +374,16 @@ Business creation initializes a simulated Starter subscription when needed and c
 **Risk:** Changes to discounts, returns, stock valuation, cash balances, tenant permissions and subscription limits can regress across modules without being detected before deployment.
 
 **Target:** Add layered repeatable tests: pure unit tests for monetary/quantity calculations; database integration tests for transactional commands, RLS and tenant isolation; and end-to-end tests for critical workflows. Every migration that changes a financial/inventory invariant should include regression cases and rollback-safe test data. Keep production data isolated from automated test execution.
+
+
+### A-16 — Sale draft save and location assignment are separate requests
+
+**Severity:** Medium workflow integrity  
+**Evidence:** The Sales UI first calls `save_sale` and then separately calls `update_sale_location`. If the second request fails, the draft remains saved at its previous/default location even though the UI reports the location update failed.
+
+**Risk:** The draft can persist in a different location from the user's selected intent. This does not post stock because the sale is still a draft, but it creates a partial workflow and can lead to later completion from the wrong location.
+
+**Target:** Include location in the atomic draft-save command or use one command that saves the draft and assigns its location together. Completion must always revalidate the final active location and stock there.
 
 ### A-13 — Purchase receipt movement linkage is not mutually exclusive
 

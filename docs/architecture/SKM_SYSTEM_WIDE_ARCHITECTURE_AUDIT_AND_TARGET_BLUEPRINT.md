@@ -529,7 +529,7 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 ### A-18 — Team access uses fixed roles; granular permission policy is not yet modelled
 
 **Severity:** Medium / enterprise readiness  
-**Evidence:** `business_memberships.role` is constrained to `owner`, `admin`, `manager`, `accountant` and `staff`. No custom role/permission tables were found in the inspected public schema. The `permissions.level` entitlement is informational.
+**Evidence:** `business_memberships.role` is constrained to `owner`, `admin`, `manager`, `accountant` and `staff`. The shared `private.has_business_role` helper checks only the business membership and one of these fixed roles; no location-scoped membership or custom role/permission tables were found in the inspected public schema. The `permissions.level` entitlement is informational.
 
 **Risk:** Businesses with more specialized responsibilities may need to grant or restrict individual actions without promoting a member to a broad role. The current role model may be insufficient for advanced approval chains and location-scoped access.
 
@@ -672,6 +672,34 @@ A read-only consistency check was run against the current live database after tr
 - No orphaned source-linked cash transactions were found.
 
 All discrepancy counts returned zero. This is a snapshot of current stored data, not proof against future retry/concurrency defects and not a substitute for automated ongoing reconciliation. No records were modified by these checks.
+
+
+### 5.3 Current role enforcement snapshot
+
+The database enforces different roles for different commands. The following is a verified snapshot of the main paths inspected, not a complete permissions specification.
+
+| Operation | Roles currently accepted |
+|---|---|
+| Create/edit/complete sale | Owner, admin, manager, accountant, staff (staff restrictions apply to sales they created) |
+| Record sale payment | Owner, admin, manager, accountant, staff (staff restrictions apply to sales they created) |
+| Process sale return/refund/credit note | Owner, admin, manager, accountant |
+| Create purchase plan/order | Owner, admin, manager, accountant |
+| Approve purchase plan | Owner, admin, manager |
+| Receive purchase order | Owner, admin, manager |
+| Supplier invoice and supplier payment | Owner, admin, manager, accountant |
+| Inventory movement/reorder level/stock transfer/stocktake | Owner, admin, manager |
+| Cash account creation/manual movement/account transfer | Owner, admin, manager, accountant |
+| Create/update expense | Owner, admin, manager, accountant |
+| Delete expense | Owner, admin, accountant |
+| Read business activity history | Owner, admin, manager, accountant |
+| Manage catalogue master/category | Owner, admin, manager |
+
+Observations:
+- Staff can record customer sale payments but cannot process returns, make supplier payments, or create manual cash movements.
+- Managers can create/update expenses but cannot delete them; accountants can delete them. This makes the expense deletion/reversal redesign especially important.
+- Inventory and purchase receiving are restricted to owner/admin/manager, while accountants can manage purchase orders and supplier invoices but not receive stock.
+- Current role checks are business-wide. They do not restrict a member to one location.
+- These differences may be intentional, but they should be documented as explicit role presets and tested consistently across UI and RPC entry points.
 
 ---
 

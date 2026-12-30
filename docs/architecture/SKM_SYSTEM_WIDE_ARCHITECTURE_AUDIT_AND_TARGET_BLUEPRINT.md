@@ -1076,19 +1076,28 @@ Each implementation unit should include database migration, UI workflow, permiss
 
 ---
 
-## 15. Next audit work
+## 15. Audit progress and remaining evidence
 
-The next audit pass should complete the following evidence before finalizing the blueprint:
+### Completed in the current audit passes
 
-- Inspect all public RLS policy expressions and grants, including storage policies.
-- Review every exposed SECURITY DEFINER function, especially ownership transfer and stocktake commands.
-- Trace every inventory movement type from UI command through RPC, trigger, ledger, balance and report.
-- Trace each cash movement source to its originating document and reversal path.
-- Verify sale/return/discount/payment reconciliation against edge cases and legacy records.
-- Verify purchase order partial receipt, supplier invoice matching and supplier return requirements.
-- Audit plan entitlement coverage for every creation and privileged action, including concurrent requests.
-- Inspect database indexes, query plans and data-volume growth risks.
-- Confirm CI workflow coverage and production/preview data separation. The current package manifest has no test script or test runner; define and add the approved automated regression harness before major cross-module migrations.
-- Update the domain dependency map and produce a sequenced, testable implementation backlog.
+- Inspected core public RLS policies, relevant table grants, storage avatar policies and the exposed public SECURITY DEFINER entry points.
+- Reviewed the ownership-transfer and stocktake command bodies, including role checks, business scoping, state transitions and empty search paths.
+- Traced the main sale, payment, return, customer-ledger, purchase-order, receipt, supplier-invoice, supplier-payment, expense, cash-account and reporting paths from UI to database.
+- Mapped current role boundaries for the principal operational commands.
+- Inspected audit-trigger coverage and the activity-log request ID behaviour.
+- Compared live sale/payment, supplier invoice/payment, credit-note/redemption and source-linked cash records. All tested discrepancy counts were zero.
+- Compared default-location legacy and location-aware inventory balances. Balances matched; movement history did not, because movement mirroring is one-way.
+- Inspected entitlement definitions and database function consumers, identifying unimplemented hard/soft limits and informational feature flags.
+- Inspected report date filters and COGS calculations, identifying period-basis and historical-cost weaknesses.
+- Inspected key operational indexes and basic table statistics. Current row volumes are too small to draw reliable scale conclusions.
+
+### Remaining audit evidence before final architecture approval
+
+- Run authenticated negative tests for non-members, wrong roles, cross-business IDs, inactive locations, unauthorized direct table writes and exposed SECURITY DEFINER RPCs. Function-body inspection alone is not sufficient.
+- Finish movement-by-movement verification for every inventory event type, including edge cases around average cost, returns, transfers and legacy backfill.
+- Verify purchase-order partial receipt, receipt correction, invoice matching and supplier-return requirements with complete lifecycle examples.
+- Review query plans and index effectiveness using representative larger datasets; current production-like row counts are very small.
+- Confirm CI workflow coverage and preview/production database separation. The current package manifest has no test script or test runner; define and add the approved automated regression harness before major cross-module migrations.
+- Resolve the open architecture decisions in Section 12, then update the detailed domain dependency map and produce a sequenced, testable implementation backlog.
 
 **Architecture acceptance rule:** no module should be redesigned in isolation if its records affect another domain. A workflow is complete only when its authoritative event, linked records, balances, history, reports and failure/retry behaviour remain consistent.

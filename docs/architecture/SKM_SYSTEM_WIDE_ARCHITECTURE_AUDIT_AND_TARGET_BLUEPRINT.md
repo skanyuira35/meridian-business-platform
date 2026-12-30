@@ -657,6 +657,22 @@ Stocktake completion is already better aligned: it validates the snapshot, then 
 
 **Target:** Enforce currency consistency in the database for all business-currency-only operational documents. If multi-currency expenses are intended later, store transaction currency, business/base currency, exchange rate, converted base amount, rate source and effective date explicitly. Never treat equal minor-unit integers in different currencies as equal value.
 
+
+### 5.2 Read-only live financial reconciliation snapshot
+
+A read-only consistency check was run against the current live database after tracing the payment, return and cash-account paths. At the time of the check:
+
+- Sale header `amount_paid_minor` matched the sum of its sale payment rows for all inspected sales.
+- Supplier invoice `amount_paid_minor` matched the sum of supplier invoice payment rows.
+- Customer credit-note remaining values matched issued value less recorded redemptions.
+- Every sale payment with a cash-account link had exactly one matching cash transaction; no unexpected sale-payment cash postings were found.
+- Every supplier payment with a cash-account link had exactly one matching cash transaction; no unexpected supplier-payment cash postings were found.
+- Expense-to-cash-transaction links were consistent.
+- Every return with a positive refund had a matching sale-refund cash transaction.
+- No orphaned source-linked cash transactions were found.
+
+All discrepancy counts returned zero. This is a snapshot of current stored data, not proof against future retry/concurrency defects and not a substitute for automated ongoing reconciliation. No records were modified by these checks.
+
 ---
 
 ## 6. Target architecture principles

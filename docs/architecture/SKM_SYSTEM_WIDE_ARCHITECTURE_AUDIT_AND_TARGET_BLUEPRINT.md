@@ -1,0 +1,696 @@
+# SKM System-wide Architecture Audit & Target Blueprint
+
+**Product:** Sena Krest Maven (SKM)  
+**Positioning:** Business, in view.  
+**Document status:** Working architecture baseline — audit in progress  
+**Audit snapshot:** 30 December 2026  
+**Repository:** `skanyuira35/meridian-business-platform`  
+**Audit branch:** `skm-upgrade/architecture-blueprint`  
+**Database:** Supabase project `azvsveuautqehaxodruw`
+
+> This document records verified current-state observations and proposes a target architecture. It is not approval to run migrations, remove legacy tables, change production behaviour, or merge the upgrade branch. Any unverified behaviour is explicitly marked for follow-up.
+
+---
+
+## 1. Executive summary
+
+SKM is no longer a basic business-app shell. The live database and application already contain substantial operational capabilities:
+
+- Multi-business workspaces, business memberships, invitations, ownership and billing-account foundations.
+- Multiple business locations and location-aware catalogue/inventory.
+- Products, services, categories, customer/supplier contacts and pricing defaults.
+- Purchase plans, purchase orders, receipts and supplier invoices/payments.
+- Sales, line-level and sale-level discounts, payments, customer balances, returns, refunds and credit notes.
+- Cash accounts, cash transactions and transfers between cash accounts.
+- Expenses, dashboards, reports, inventory valuation, stocktakes, quarantine and write-off.
+- Team management, activity history, subscription plans, entitlements and add-on requests.
+
+The central architecture concern is not that these modules are absent. It is that the modules were introduced in stages and do not yet share one consistently enforced operational core.
+
+### Highest-impact findings
+
+1. **Inventory has two generations of storage and posting logic.** The location-aware tables are now used by the main inventory UI and most current workflows, but legacy business-wide stock tables, legacy movement functions, compatibility triggers and a legacy purchase-receiving RPC remain. The two models must be reconciled before legacy retirement.
+2. **Inventory posting is only partly centralized.** A shared location posting core exists. Sale completion and location-aware purchase receiving use it, but returns, quarantine release, stock transfers, stocktake completion and opening-stock creation contain separate balance/movement logic or specialized posting paths.
+3. **Product identity is shared, but product management is fragmented.** The database has a business-wide `catalog_items` master and location associations. There is no dedicated product-profile route in the application. Users encounter product history and operational facts across Catalogue, Inventory, Sales, Purchases, Returns and Transfers.
+4. **The application mixes transactional RPCs with direct table mutations.** Core workflows often use database functions, while catalogue edits/categories, contact management and expenses include direct browser-side insert/update/delete operations. This creates inconsistent validation, permissions, atomicity and audit behaviour.
+5. **Financial records are operational ledgers, not a full accounting system.** Customer and supplier balances are derived from operational events; cash balances are derived from cash transactions. There is no general journal/chart-of-accounts foundation in the current public schema.
+6. **Subscription foundations exist, but collection is simulated.** Subscription rows include `is_simulated`, provider fields and plan entitlements. Real payment-provider checkout, webhook reconciliation and payment-failure lifecycle need separate design and verification before paid launch.
+7. **Some project documentation is stale.** The root README describes a placeholder app and old table names. The existing product roadmap also contains at least one stale statement about the absence of a business switcher; the current App shell does have business selection.
+8. **Security lint warnings need deliberate review.** Seven public SECURITY DEFINER functions are callable by authenticated users. Several are expected RPC entry points, but every one must be reviewed for tenant scoping, role checks, privilege boundaries, and safe search paths rather than dismissed or blindly disabled.
+
+### Direction
+
+SKM should become a connected operational platform with:
+- one authoritative source of truth for each business fact;
+- transactional commands that update all affected records together;
+- immutable posted business events with explicit reversals/corrections;
+- read models for dashboards, ledgers and reports;
+- business-wide product identity and location-specific availability;
+- centralized permissions and entitlement enforcement;
+- simple workflows that collect information once and reuse it everywhere.
+
+---
+
+## 2. Audit scope and evidence standard
+
+### Inspected
+
+- Current application route structure and major page modules.
+- React/TypeScript/Supabase integration patterns.
+- Location context and business selection behaviour.
+- Current live public database tables, columns, primary/foreign-key relationships, RLS enablement, policies, views, functions and triggers.
+- Applied migration history through the customer-attachment migrations.
+- Supabase security/performance/health issue report.
+- Current purchase, sale, return, inventory and transfer posting functions.
+- Existing product-entitlement roadmap and root README.
+
+### Evidence labels used
+
+- **Verified:** directly observed in the current repository or live database.
+- **Strong indication:** implementation structure suggests the issue, but the full workflow or every edge case has not yet been tested.
+- **Decision required:** a product/architecture choice, not a defect by itself.
+- **Follow-up audit:** needs deeper testing or source inspection before being classified as a confirmed gap.
+
+A page, table, migration or RPC existing does not by itself prove the whole workflow is complete.
+
+---
+
+## 3. Current application architecture
+
+### 3.1 Frontend structure
+
+The app is a React 19 + TypeScript + Vite application using React Router, Tailwind CSS v4 and the Supabase JavaScript client.
+
+The App shell currently:
+- handles authentication and invitation acceptance;
+- loads the user's accessible businesses;
+- supports selecting and remembering a business;
+- initializes the location context for the selected business;
+- provides the location switcher and route-level module navigation;
+- allows Settings/help routes before a business workspace exists.
+
+The location context loads all business locations, selects an active saved/default location and exposes the active location to operational pages.
+
+### 3.2 Current page/module map
+
+| Area | Current page(s) | Main data domains |
+|---|---|---|
+| Workspace | App, onboarding, settings | Businesses, profiles, memberships, billing |
+| Catalogue | Catalogue | Catalogue items, categories, location associations |
+| Inventory | Inventory | Location balances, movements, stocktakes, non-sellable stock |
+| Transfers | Stock Transfers | Transfer headers/items and two location movements |
+| Sales | Sales | Sales, sale items, payments, cash accounts |
+| Returns | Returns | Returns, return lines, refunds, credit notes |
+| Purchasing | Purchases, Purchase Orders | Purchase plans, orders, receipts |
+| Contacts | Customers & Suppliers | Business contacts |
+| Accounts | Customer Accounts, Supplier Accounts | Customer/supplier ledger views and payments |
+| Cash | Cash Management | Cash accounts, cash transactions |
+| Expenses | Expenses | Business expenses and linked cash transactions |
+| Reporting | Dashboard, Reports | Operational data and summary views |
+| Governance | Team, Activity History, Subscriptions | Memberships, audit, plans and entitlements |
+| Locations | Locations | Business locations |
+
+### 3.3 Frontend mutation patterns
+
+**Transactional RPC usage is already established** for important workflows such as saving/completing sales, recording payments, processing returns, receiving purchase orders, transferring stock, stocktakes, resolving non-sellable stock, and cash-account transactions.
+
+**Direct browser-side mutations remain** in:
+- catalogue item edits and archive/reactivation;
+- category create/edit/archive/reactivation and location-category association;
+- customer/supplier contact create/edit/archive/reactivation;
+- expense create/edit/delete.
+
+This is not automatically wrong for simple master-data CRUD. However, the same authorization, validation, tenant checks, audit capture, and invariants must be enforced consistently in the database. Financially meaningful edits/deletes require particular scrutiny.
+
+### 3.4 Structural frontend gaps
+
+- No dedicated product profile route was found in the current route tree.
+- Product data and history are assembled separately in several modules.
+- Page components own much of their own data loading and mutation orchestration. A shared domain/service layer is not yet consistently visible.
+- UI pages often load multiple tables independently and derive summaries locally. This increases the chance of different screens interpreting the same business fact differently.
+- The root README does not describe the current application and database accurately.
+
+---
+
+## 4. Current database architecture
+
+### 4.1 Tenant and business foundation
+
+The public schema contains business-owned tables with `business_id`, and RLS is enabled on the inspected public business tables.
+
+Core records include:
+- `businesses`, `profiles`, `business_memberships`, invitations and ownership history;
+- `business_locations`;
+- `billing_accounts` and `billing_account_businesses`;
+- subscription plans, subscriptions, entitlements, add-ons, usage, events and change requests.
+
+Composite business-scoped foreign keys are used in important operational relationships, helping prevent records from referencing another business's parent record.
+
+The current App shell supports multiple businesses. A stale roadmap statement that it only loads the earliest business and has no switcher must be corrected when documentation is next updated.
+
+### 4.2 Product and catalogue foundation
+
+Current product master:
+- `catalog_items`: business-wide product/service identity, category, name, description, SKU, barcode, unit label, default purchase price, default selling price and active state.
+- `catalog_categories`: business-wide category master.
+- `location_catalog_items`: association of a business-wide catalogue item with a location.
+- `location_catalog_categories`: location category association.
+
+The business-wide identity/location association split is directionally correct and should be retained.
+
+Current product master does not yet provide a complete pricing model:
+- default purchase and selling prices exist;
+- transaction-specific sale price, discount and tax snapshots exist on sale lines;
+- purchase order line costs are snapshotted;
+- location inventory maintains average unit cost;
+- a complete effective-dated price history, promotion/discount rules, supplier-specific cost history and location-specific selling-price policy were not found in the inspected schema.
+
+### 4.3 Inventory foundation
+
+Current location-aware records:
+- `location_inventory_stock`: current balance, reorder level and average unit cost per business/location/product.
+- `location_inventory_movements`: movement history with before/after quantities, cost, location, optional transfer link and actor.
+- `location_non_sellable_stock`: damaged/quarantined/written-off returned stock and resolution history.
+- `location_stocktakes` and `location_stocktake_items`: count sessions and snapshots/variances.
+
+Legacy records remain:
+- `inventory_stock`;
+- `inventory_movements`.
+
+Compatibility triggers mirror default-location stock and movement changes between old and new models. There are also legacy movement functions and a legacy `receive_purchase_order` function that posts to the old inventory model. The current location-aware receiving function is `receive_purchase_order_at_location`.
+
+A business-wide `business_inventory_summary` view aggregates the location balances, and the Dashboard now uses it for business-wide stock totals. This is the correct direction: business-wide inventory should aggregate locations, not rely on the default location.
+
+### 4.4 Sales and returns
+
+Current sales model:
+- `sales` header with customer, location, status, currency, totals, payment total and timestamps;
+- `sale_items` with product identity and descriptive snapshots, quantity, unit price, line discount, allocated sale-level discount, tax and total;
+- `sale_payments` with payment method, amount, actor and optional cash account;
+- `sales_returns` and `sales_return_items` with original-sale links, snapshots, quantities, disposition, settlement, refund and discount/tax/total values;
+- `customer_credit_notes` and redemptions.
+
+Sale-level discounts are now stored on the sale header and allocated deterministically to sale lines. Return calculations preserve both line-level and allocated sale-level discount components so multiple partial returns reconcile to the original line values.
+
+The completed-sale customer attachment workflow is present in the current upgrade branch and live database. It is a compatibility mechanism for older completed sales that have no customer attached but later need an unpaid balance adjusted during a return. It has not yet received user acceptance testing in the preview. Architecturally, changing a completed sale's customer field needs careful treatment because posted transaction identity should otherwise be immutable. The target design should make this an explicit, audited correction/attachment event and preserve the original sale snapshot.
+
+### 4.5 Purchasing and supplier accounts
+
+Current records include:
+- purchase plans and plan items;
+- purchase orders and order items;
+- purchase receipts and receipt items;
+- supplier invoices and supplier invoice payments;
+- supplier account ledger view.
+
+Location-aware purchase receiving:
+- validates order status and remaining quantities;
+- registers the product at the receiving location if needed;
+- posts inventory through `record_location_inventory_movement`, which delegates to the shared location posting core;
+- records the inventory movement link on the receipt item;
+- updates order quantities and status in the same database transaction.
+
+A legacy receiving RPC remains and posts through the legacy business-wide inventory function. It must be retired only after confirming no supported client or integration uses it.
+
+### 4.6 Cash and operational financial records
+
+Current cash model:
+- `cash_accounts`;
+- `cash_transactions`;
+- `cash_account_balances` view.
+
+The cash balance is calculated from opening balance plus cash transactions. Sale receipts, supplier payments, refunds, expenses and transfers create cash transaction records through different RPC/trigger paths.
+
+Customer ledger view derives events from completed sales, sale payments and returns/credit notes. Supplier ledger view derives events from supplier invoices and payments.
+
+This provides useful operational cash and receivable/payable visibility, but it is not yet a complete accounting ledger. The inspected public schema does not contain a chart of accounts or general journal/posted journal lines. Profit and valuation reports therefore need to remain clearly labelled as operational/management estimates until cost, tax, accrual and accounting treatment are formally designed.
+
+### 4.7 Audit history
+
+`business_activity_logs` is populated through database triggers on many operational tables. The capture function records actor, role, entity, changed fields and old/new snapshots, while excluding credential-like fields. A separate trigger prevents ordinary mutation of activity-log records.
+
+This is a strong foundation. The audit must still verify:
+- whether every financially or operationally meaningful event is covered;
+- whether all multi-table workflows emit one coherent correlation/request identifier;
+- whether system/provider events have an appropriate actor identity;
+- whether sensitive fields and personal data are minimized in snapshots;
+- whether retention and export policies are defined.
+
+### 4.8 Subscriptions and billing
+
+Subscription records include:
+- plan, status, billing interval and periods;
+- simulated-mode flag;
+- payment provider and provider subscription identifiers;
+- plan entitlements, add-ons, usage, change requests and subscription events.
+
+Business creation initializes a simulated Starter subscription when needed and checks the hard `businesses.max` entitlement. Catalogue creation and location creation also perform server-side entitlement checks. The subscription UI supports change/add-on requests, but the inspected system still identifies the subscription/payment foundation as simulated. Real provider integration and reconciliation remain launch work.
+
+---
+
+## 5. Confirmed architectural findings
+
+### A-01 — Dual inventory models remain active
+
+**Severity:** Critical architectural debt  
+**Evidence:** Both legacy and location-aware tables exist; default-location compatibility triggers remain; legacy and location-aware posting functions coexist; legacy purchase-receiving RPC remains.
+
+**Risk:** A future caller may update the wrong balance model, reports may disagree, or a compatibility trigger may duplicate or misdirect a movement. New features may accidentally reintroduce legacy writes.
+
+**Target:** One canonical location-level stock ledger and balance model. Business-wide quantities are derived from location balances. Legacy tables become read-only compatibility during migration, then are retired only after zero live dependencies and reconciled historical balances.
+
+### A-02 — Inventory posting is not fully centralized
+
+**Severity:** High  
+**Evidence:** The shared posting core `private.apply_location_inventory_movement` is used by sale completion and location-aware purchase receiving. Other paths contain their own inventory arithmetic/posting:
+- sale returns restock directly;
+- quarantine release directly changes balance and inserts a receipt movement;
+- transfers directly change both balances and insert two movements;
+- catalogue opening stock directly inserts balance and opening movement;
+- stocktake completion has its own reconciliation path.
+
+**Risk:** Average-cost rounding, movement semantics, locking order, duplicate protection and balance updates can drift between workflows.
+
+**Target:** A single internal inventory posting service/core that owns validation, locks, quantity balance, average cost, movement creation, source-event linkage and idempotency. Domain commands (sale, receipt, return, transfer, stocktake, quarantine release) call that core rather than reimplementing arithmetic. Specialized event types remain explicit.
+
+### A-03 — Product profile and product history are missing as a central experience
+
+**Severity:** High  
+**Evidence:** No product profile route found. Product master and location associations exist, but users navigate separate module screens to inspect related information.
+
+**Risk:** Duplicate data entry, fragmented history and inconsistent product facts.
+
+**Target:** A single product profile keyed by `catalog_item_id` with identity, category, unit, SKU/barcode, active/archive state, defaults, location stock, reorder levels, cost/valuation, price history and a chronological cross-module activity stream. It should be a read model over authoritative records, not a second source of truth.
+
+### A-04 — Direct browser-side mutations bypass a uniform command boundary
+
+**Severity:** High  
+**Evidence:** Catalogue, categories, contacts and expenses contain direct inserts/updates/deletes while other operational workflows use RPCs.
+
+**Risk:** Rules become split between UI and database; multi-table updates may not be atomic; audit behaviour and permission checks differ; future clients can bypass assumptions.
+
+**Target:** Direct reads remain acceptable through tenant-scoped RLS/read models. All state-changing operations that enforce business invariants or affect multiple records use database command functions. Simple master-data mutations may use direct CRUD only if RLS, constraints, triggers, audit and validation are demonstrably complete and consistent.
+
+### A-05 — Completed transaction immutability needs a formal policy
+
+**Severity:** High  
+**Evidence:** Completed sale data is generally snapshot-based, but the new compatibility workflow attaches a customer to a completed sale by updating the sale header. Expenses can be edited/deleted and a trigger synchronizes their cash transaction.
+
+**Risk:** Historical facts can be silently rewritten, financial records can be removed rather than reversed, and downstream ledgers/reports may change retroactively.
+
+**Target:** Posted business documents are immutable. Corrections use linked adjustment, reversal, credit/debit, attachment or reclassification events. Drafts remain editable. Every correction records reason, actor, timestamp and links to the original event. Existing data may need controlled exceptions with audit history.
+
+### A-06 — Financial model is operational, not a general ledger
+
+**Severity:** High before accounting-grade claims  
+**Evidence:** Cash balances and customer/supplier ledgers are views over operational transactions. No chart of accounts or general journal tables were found in the inspected public schema.
+
+**Risk:** Reports may be mistaken for statutory/accounting statements. Revenue, tax, COGS, accruals, inventory valuation and cash movement may not reconcile to a formal ledger.
+
+**Target:** Decide whether SKM will add a double-entry accounting core. If yes, define account classes, journals, posting rules, periods, reversals, tax treatment, opening balances and reconciliation before presenting formal P&L/balance-sheet/cash-flow statements. Until then, label current outputs as operational management reports.
+
+### A-07 — Stock transfers are instantaneous completed movements
+
+**Severity:** Medium / decision required  
+**Evidence:** `stock_transfers.status` is constrained to completed; the transfer RPC immediately posts source transfer-out and destination transfer-in, and registers the destination catalogue association.
+
+**Risk:** Cannot represent dispatch in transit, partial receipt, damaged/missing goods in transit, receipt discrepancy or cancellation after dispatch.
+
+**Target decision:** Keep immediate atomic transfer for small businesses if simplicity is the priority, or adopt draft → dispatched → partially received → received/closed with in-transit quantity and discrepancy resolution for advanced operations. Do not add complexity without a clear product need.
+
+### A-08 — Purchase receiving has legacy and location-aware paths
+
+**Severity:** High until legacy dependency is removed  
+**Evidence:** `receive_purchase_order` writes legacy stock through `record_inventory_movement`; `receive_purchase_order_at_location` writes location stock through the shared core. Receipt item schema has nullable links for both legacy and location movement IDs.
+
+**Risk:** Different receiving paths can result in distinct stock behaviour and two possible movement references.
+
+**Target:** One receiving command requiring an explicit location, one canonical movement link, and one workflow for all supported clients. Preserve legacy historical references during migration but stop new legacy postings.
+
+### A-09 — Security warnings require function-by-function review
+
+**Severity:** High review priority  
+**Evidence:** Supabase reported seven public SECURITY DEFINER functions executable by authenticated users: stocktake create/count/complete/cancel, non-sellable resolution, business creation and ownership transfer. Anonymous execution was not granted for these functions. The functions generally use an empty search path, but the lint finding is still valid for review.
+
+**Risk:** A function can bypass table RLS by design. An incomplete role/tenant check can expose or mutate another business's data.
+
+**Target:** Keep only intentional RPC entry points exposed. Prefer a SECURITY INVOKER public wrapper calling a private SECURITY DEFINER implementation where appropriate. Every exposed command must validate auth, membership, role, business ownership of every referenced ID, input constraints, state transition and entitlement. Add direct RPC negative tests for cross-tenant IDs and unauthorized roles. Review the ownership-transfer function separately.
+
+### A-10 — Documentation is materially out of date
+
+**Severity:** Medium  
+**Evidence:** Root README describes Stage 0 placeholders, says authentication/sales/inventory/cloud persistence are not implemented, and lists old table names such as `business_members`, `products` and `stock_movements`. The product roadmap includes a stale business-switcher gap.
+
+**Risk:** Developers and future maintainers can design against a fictional system.
+
+**Target:** After architecture approval, replace README architecture/status sections with links to the current product specification, system architecture, database domain map, migration guide and development/test instructions.
+
+### A-11 — Subscription payment collection is not production-ready
+
+**Severity:** Critical before paid launch  
+**Evidence:** Subscription rows default to simulated mode and contain provider identifiers, but the inspected system's plan change and add-on workflows are request-based and do not establish real payment collection.
+
+**Risk:** A displayed paid plan may not correspond to a reconciled provider payment; duplicate webhook events, failed renewals, refunds, chargebacks and cancellation may not be represented.
+
+**Target:** Provider-neutral billing integration boundary, checkout/payment intents, immutable provider events, webhook signature validation, idempotent reconciliation, invoice/receipt records, renewal lifecycle, dunning/grace period, cancellation and refund handling. Keep subscription billing currency separate from business transaction currency.
+
+### A-12 — Read-model and query ownership need standardization
+
+**Severity:** Medium  
+**Evidence:** Dashboard, reports and account pages load operational tables and derive aggregates in page components; selected views exist for inventory, cash and customer/supplier ledgers.
+
+**Risk:** Different pages can calculate the same metric differently, expensive multi-query aggregation can grow, and historical reports can change as business records are edited.
+
+**Target:** Define canonical read models for product profile, location inventory, business-wide inventory, sales performance, customer/supplier balances, cash balances and management reporting. Each metric must document its source events, filters, timezone, reversal treatment and update semantics.
+
+---
+
+## 6. Target architecture principles
+
+1. **One fact, one owner.** A product's identity belongs to the product master; its quantity belongs to the location stock ledger; its sale price belongs to the sale-line snapshot; its payment belongs to the payment record.
+2. **Capture once, reuse everywhere.** Users should not re-enter facts already known elsewhere.
+3. **Commands change state; queries explain state.** Mutations go through controlled commands. Dashboards and profiles use read models.
+4. **Atomic business workflows.** A sale completion cannot issue stock without completing the sale. A receipt cannot update the order without posting the received stock. A return cannot create a refund without recording the return.
+5. **Posted events are immutable.** Corrections are represented by linked reversals/adjustments, not silent edits.
+6. **Idempotency is mandatory for external and retryable commands.** Repeated network calls/webhooks must not double-post money or stock.
+7. **Tenant and location scope are enforced server-side.** UI selection is a convenience, never a security boundary.
+8. **Balances are derived or transactionally maintained from authoritative events.** Never maintain independent totals without reconciliation rules.
+9. **Historical snapshots protect transaction truth.** Later product name, SKU, price or tax changes must not rewrite completed sales/purchases.
+10. **Complexity stays behind the scenes.** The user sees a clear workflow; SKM updates the related stock, ledgers, cash, reports, history and documents automatically.
+
+---
+
+## 7. Proposed domain ownership and source of truth
+
+| Domain fact | Authoritative owner | Derived consumers |
+|---|---|---|
+| Business identity/settings | `businesses` | Workspace, reports, documents |
+| Membership and role | `business_memberships` | UI access, command authorization |
+| Location identity/status | `business_locations` | Location switcher, inventory, transactions |
+| Product/service identity | `catalog_items` | Catalogue, product profile, sales, purchasing |
+| Product category | `catalog_categories` | Catalogue filters, product profile, reports |
+| Product/location availability | `location_catalog_items` | Location catalogue and operations |
+| Sellable quantity | Canonical location inventory ledger + transactional balance | Inventory, product profile, availability, reports |
+| Non-sellable quantity | Non-sellable stock lifecycle records | Inventory, valuation, product profile |
+| Default product prices | Product pricing policy/master | New transaction defaults |
+| Actual sale price/discount/tax | Completed sale line snapshots | Receipt, returns, sales reports |
+| Purchase cost | Purchase-order/receipt line snapshots | Inventory cost, supplier reconciliation |
+| Current inventory cost | Location stock cost method and movement history | Valuation, COGS estimates |
+| Sale and sale status | `sales` + `sale_items` | Customer balance, cash, reports, receipt |
+| Sale payment | `sale_payments` | Cash, receivable balance, payment history |
+| Return and settlement | `sales_returns` + return lines + refund/credit records | Inventory, customer balance, cash, reports |
+| Supplier obligation | Supplier invoice + payments | Supplier ledger, cash, reports |
+| Expense | Expense document + linked payment/cash event | Cash, expense reports, audit |
+| Cash account balance | Opening balance + posted cash transactions | Cash management, reconciliation |
+| Customer balance | Derived customer ledger | Customer account/profile, collections |
+| Supplier balance | Derived supplier ledger | Supplier account/profile, payables |
+| Subscription entitlement | Billing account + current subscription + plan entitlements | Feature access, capacity, usage |
+| Activity history | Append-only business activity events | Audit history, compliance/support |
+
+This table is the target ownership map. Some current records already implement it; others require redesign or verification.
+
+---
+
+## 8. Target operational workflows and dependency map
+
+### 8.1 Product creation
+
+One user action should:
+1. Create the business-wide product/service identity.
+2. Assign category, unit, SKU/barcode and default pricing.
+3. Associate the product with the selected location.
+4. Create a zero balance for a physical product.
+5. If opening quantity is entered, post one opening movement with its opening cost.
+6. Record audit activity.
+7. Make the product immediately available to Catalogue, Inventory, Sales, Purchasing and Product Profile.
+
+The atomic `create_catalog_item_at_location` command already moves in this direction. Its posting logic should eventually use the shared inventory core.
+
+### 8.2 Product/location setup
+
+- Product identity is business-wide.
+- Each location has its own association, availability, reorder threshold, sellable quantity and average cost.
+- A transfer or receipt at a new location automatically creates the association if valid.
+- Zero stock does not remove product identity or its history.
+- Archiving a product prevents new use where appropriate but does not delete historical transactions.
+
+### 8.3 Inventory movement
+
+Every movement must have:
+- business, location and product;
+- movement type and positive quantity;
+- quantity before and after;
+- cost basis where applicable;
+- source document/event reference;
+- actor, timestamp, reason/note;
+- idempotency key or unique source linkage for retryable commands.
+
+Movement types should cover opening, receipt, sale issue, return restock, manual adjustment in/out, transfer in/out, stocktake variance, quarantine release and any future production/assembly events.
+
+### 8.4 Sale completion
+
+One atomic completion command should:
+- lock the draft sale and affected stock balances;
+- validate status, business, location, item identity, quantity and available stock;
+- freeze sale-line snapshots and discount/tax allocations;
+- post stock issues through the canonical inventory core;
+- record cost snapshots/COGS basis;
+- mark the sale completed;
+- create the receipt number and audit event.
+
+Payment may be recorded later, but every payment must atomically update the sale's paid amount, payment record, cash transaction (when linked to a cash account) and customer receivable read model.
+
+### 8.5 Sale returns and refunds
+
+A return must reference the original sale and sale lines. It must:
+- validate remaining returnable quantities and values;
+- allocate original discounts and tax exactly across partial returns;
+- capture disposition per returned line;
+- restock only sellable returned goods;
+- put damaged/quarantined goods into the non-sellable lifecycle;
+- write off goods without increasing sellable stock;
+- calculate unpaid balance reduction, refund and/or credit-note settlement;
+- update customer ledger and cash where relevant;
+- preserve the original sale and all prior returns;
+- be idempotent and fully auditable.
+
+Customer attachment for an older anonymous sale should be a controlled correction event, not an untracked rewrite of a completed document.
+
+### 8.6 Purchasing and receiving
+
+Purchase order creation/approval does not change stock. Each receipt:
+- references the order and order lines;
+- records actual received quantity and cost;
+- identifies the receiving location;
+- creates a location catalogue association if required;
+- posts stock through the canonical inventory core;
+- updates received quantities and order status;
+- links the receipt line to the movement;
+- emits audit history.
+
+Supplier invoices and supplier payments remain separate documents, with explicit reconciliation to purchase orders/receipts where the business needs it.
+
+### 8.7 Transfers
+
+**Simple transfer option:** one atomic command posts source out and destination in immediately, with two linked movements and one transfer record.
+
+**Advanced transfer option:** draft → dispatched → in transit → partially received → received/closed, with transit balances, discrepancies, damaged-in-transit handling and cancellation rules.
+
+The product must choose the simplest model that matches the intended customer base. If advanced transfer is introduced, it must not be simulated by adding statuses without a real in-transit stock ledger.
+
+### 8.8 Expenses and cash
+
+An expense document and its settlement must have a clear relationship:
+- unpaid expense/obligation versus paid expense;
+- cash account and payment event;
+- edits before posting versus corrections after posting;
+- void/reversal behaviour;
+- cash reconciliation and audit.
+
+Deleting an expense must not silently erase a posted cash event. Use a reversal/void workflow after posting.
+
+### 8.9 Reporting
+
+Reports should be read models over authoritative events. Define each metric once:
+- gross sales, discounts, tax, returns and net sales;
+- cash received versus credit applied;
+- customer receivables and supplier payables;
+- purchases and inventory receipts;
+- inventory valuation and cost of goods;
+- expenses and operating margin;
+- location and business-wide comparisons.
+
+Every report must state whether it is cash-based, accrual-based or an operational estimate. Business timezone controls business-day boundaries. Currency must never be mixed without explicit conversion policy.
+
+---
+
+## 9. Proposed database/application boundaries
+
+### Database responsibilities
+
+- Tenant isolation, foreign keys, uniqueness and check constraints.
+- Role/permission validation for all commands.
+- Entitlement enforcement and concurrency-safe capacity checks.
+- Atomic transactional workflows.
+- Inventory and cash posting.
+- Immutable posted events and controlled reversal paths.
+- Audit history and request correlation.
+- Canonical read views/functions for reusable aggregates.
+
+### Frontend responsibilities
+
+- Collect user intent and required inputs.
+- Present defaults from authoritative master data.
+- Show clear validation and workflow state.
+- Call one command for one business operation.
+- Refresh/read canonical results after success.
+- Avoid duplicating financial or inventory calculations as business truth.
+- Provide product/customer/supplier profiles and contextual history from shared read models.
+
+### Shared application services
+
+Introduce typed domain service modules for:
+- workspace/business context;
+- catalogue/product;
+- inventory;
+- sales/returns/payments;
+- purchasing/receiving;
+- contacts/customer/supplier accounts;
+- cash/expenses;
+- subscriptions/entitlements;
+- reports/read models.
+
+These services should wrap typed RPCs and query contracts, not become another place where business rules are duplicated.
+
+---
+
+## 10. Migration and reconciliation strategy
+
+No destructive inventory or financial migration should begin until the following gates are passed.
+
+1. **Dependency inventory:** identify every frontend, RPC, trigger, view, policy, migration, report and external integration that reads/writes each legacy table.
+2. **Data reconciliation:** compare legacy default-location balances with the default location's canonical balances for every business/product; compare movement history and cost values.
+3. **Canonical posting adoption:** route all new stock-affecting commands through the same posting core.
+4. **Compatibility mode:** make legacy tables read-only for ordinary clients while preserving required historical reads.
+5. **Dual-read verification:** compare old and new outputs for a defined observation period without double-posting.
+6. **Cutover:** update every client and report to canonical location data.
+7. **Retirement:** remove legacy RPC grants, compatibility triggers and legacy tables only after verified zero dependencies and approved backup/recovery.
+8. **Post-cutover checks:** reconcile quantities, average costs, movement counts, business-wide totals and reports.
+
+The same expand → backfill → validate → cutover → contract approach applies to other domain redesigns.
+
+---
+
+## 11. Security and integrity review checklist
+
+For every public RPC and private function:
+- authentication required;
+- membership in the supplied business verified;
+- role is appropriate for the operation;
+- every referenced entity belongs to that business;
+- location is active and belongs to that business where required;
+- entitlement is checked server-side for capacity/feature-gated actions;
+- input ranges, precision, enums and lengths validated;
+- state transitions are valid and locked against concurrency;
+- SECURITY DEFINER is intentional, search path is safe, and execute grants are minimal;
+- idempotency prevents duplicate posting;
+- failures roll back the entire business operation.
+
+For every tenant table:
+- RLS enabled;
+- policies cover intended roles and operations;
+- no broad anonymous or PUBLIC grants;
+- composite business-scoped foreign keys prevent cross-tenant references;
+- views use appropriate invoker/definer security semantics;
+- indexes support business/location/date/entity filters.
+
+The current Supabase issue report also identifies leaked-password protection as disabled. Enablement and authentication policy should be included in the security-readiness work.
+
+---
+
+## 12. Open architecture decisions
+
+These decisions should be resolved during blueprint review, before implementation plans are frozen.
+
+1. **Accounting depth:** operational management reporting only for the next release, or a formal double-entry general ledger foundation?
+2. **Transfers:** retain immediate atomic transfers, or support dispatch/in-transit/partial receipt for advanced plans?
+3. **Pricing scope:** business-wide default selling price only, or location-specific selling prices and effective-dated price lists?
+4. **Costing method:** continue weighted average cost per location, or introduce configurable FIFO/other methods later?
+5. **Product variants and units:** are variants, bundles, recipes, conversions and multiple units in the near-term product scope?
+6. **Customer/supplier model:** one shared contact record with customer/supplier roles (current direction), or separate domain profiles for credit terms, tax details, addresses and contacts?
+7. **Document lifecycle:** which documents are editable drafts, posted/immutable, voidable or reversible?
+8. **Business vs billing-account limits:** confirm exact counting scope for businesses, staff seats, locations, catalogue items, customers and suppliers.
+9. **Location scope:** should expenses, cash accounts, customer payments and supplier payments be assigned to a location, or remain business-wide with optional location attribution?
+10. **Offline operation:** is safe offline sales/inventory posting a product requirement, or should PWA remain online-first until a conflict/idempotency architecture is funded?
+
+---
+
+## 13. Recommended implementation sequence — provisional
+
+This is a dependency sequence, not authorization to begin coding. Final priorities follow architecture review.
+
+### Foundation 1 — Canonical data and command boundaries
+- Confirm business/location/tenant ownership model.
+- Inventory legacy dependency map and migration plan.
+- Standardize mutation command boundary and idempotency.
+- Define immutable posted-document and reversal rules.
+- Complete SECURITY DEFINER/RLS/entitlement audit.
+
+### Foundation 2 — Product and inventory core
+- Canonical inventory posting service.
+- Move every stock-affecting workflow to it.
+- Reconcile and retire legacy inventory paths safely.
+- Product profile and shared product history read model.
+- Complete pricing/cost ownership rules.
+
+### Foundation 3 — Connected operational workflows
+- Sale, payment, return, refund and customer balance lifecycle.
+- Purchase, receipt, supplier invoice and supplier payment lifecycle.
+- Transfer lifecycle decision and implementation.
+- Expense/cash posting and reversal lifecycle.
+
+### Foundation 4 — Reporting and financial integrity
+- Canonical read models and metric definitions.
+- Reconcile cash, customer/supplier ledgers and inventory valuation.
+- Decide accounting depth and build only the approved scope.
+- Cross-location and consolidated reporting.
+
+### Foundation 5 — Platform readiness
+- Central entitlement service and concurrency tests.
+- Real subscription payment provider integration.
+- Imports, exports, backup and restore.
+- Notifications, integrations and operational support tooling.
+- Documentation, regression suite and release gates.
+
+Each implementation unit should include database migration, UI workflow, permissions, audit, failure/retry behaviour, regression tests and a preview acceptance checklist. Merge only after the unit is complete and verified.
+
+---
+
+## 14. Current branch and release controls
+
+- This audit is being recorded on `skm-upgrade/architecture-blueprint`.
+- `main` is not the target for this documentation commit.
+- No feature work is authorized by this document.
+- No database migration is authorized by this document.
+- The current customer-attachment UI change remains unaccepted until preview testing; it is included as an audit item.
+- Sale-discount persistence and the shared posting core are current upgrade-branch work and must be assessed as part of the overall target, not assumed to be the final architecture.
+- Do not merge the upgrade branch until the architecture is reviewed, implementation dependencies are agreed and release tests pass.
+
+---
+
+## 15. Next audit work
+
+The next audit pass should complete the following evidence before finalizing the blueprint:
+
+- Inspect all public RLS policy expressions and grants, including storage policies.
+- Review every exposed SECURITY DEFINER function, especially ownership transfer and stocktake commands.
+- Trace every inventory movement type from UI command through RPC, trigger, ledger, balance and report.
+- Trace each cash movement source to its originating document and reversal path.
+- Verify sale/return/discount/payment reconciliation against edge cases and legacy records.
+- Verify purchase order partial receipt, supplier invoice matching and supplier return requirements.
+- Audit plan entitlement coverage for every creation and privileged action, including concurrent requests.
+- Inspect database indexes, query plans and data-volume growth risks.
+- Inspect automated tests, CI workflows, deployment environments and production/preview data separation.
+- Update the domain dependency map and produce a sequenced, testable implementation backlog.
+
+**Architecture acceptance rule:** no module should be redesigned in isolation if its records affect another domain. A workflow is complete only when its authoritative event, linked records, balances, history, reports and failure/retry behaviour remain consistent.

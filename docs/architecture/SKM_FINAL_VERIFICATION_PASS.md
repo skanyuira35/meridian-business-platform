@@ -141,3 +141,19 @@ The order deliberately places isolated test infrastructure before risky data mig
 - Production data/configuration: unchanged by this verification pass.
 
 **Acceptance rule:** architecture approval remains pending until authenticated negative tests run in isolated staging, inventory/purchasing edge cases are covered by repeatable tests, and preview/test database isolation is proven.
+
+
+## 7. Isolated security-test setup — follow-up
+
+A separate GitHub working branch, `skm-security-test`, was created from the architecture review branch. The no-additional-hosting-cost approach is documented in `docs/testing/SKM_ISOLATED_SECURITY_TEST_SETUP.md`.
+
+The repository inspection identified prerequisites that must be resolved before a safe migration replay or authenticated test run:
+
+- No `supabase/config.toml` is currently present.
+- No `package-lock.json` was found, so deterministic `npm ci` cannot yet be enabled.
+- The existing migration directory contains 69 SQL files. Filenames use a date plus an underscore-separated sequence, and multiple migrations share the same date prefix. Their compatibility with the current Supabase CLI migration-version parser and live migration history has not yet been proven.
+- Existing `supabase/tests/ma5_activity_history.sql` provides structural/privilege checks but does not cover authenticated cross-tenant and role-negative RPC behaviour.
+
+**Safety hold:** do not run a full local migration replay, rename historical migrations, reset a database, or add a CI migration job until the migration-version mapping is reconciled with live history. Production remains untouched. The test environment is planned but not yet operational; no authenticated negative integration tests have been executed.
+
+Next technical gate: inspect the live migration history and validate the repository filename/version mapping against the selected Supabase CLI version, then establish the disposable local database/Auth harness.

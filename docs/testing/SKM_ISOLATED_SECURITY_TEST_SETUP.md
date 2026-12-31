@@ -98,3 +98,19 @@ The test foundation is complete only when:
 - [ ] Establish a disposable local database/Auth environment.
 - [ ] Add authenticated RLS/RPC fixtures and negative tests.
 - [ ] Run and record the complete security matrix.
+
+## Live migration-history comparison (read-only)
+
+A read-only comparison was subsequently run against the connected production project's migration history. No migration was applied or changed.
+
+- Repository migration files: **69**
+- Live migration-history entries: **73**
+- Four live migration names have no corresponding SQL file in the current repository directory:
+  - `ma6_customer_ledger_refund_adjustment`
+  - `ma6_credit_note_receivable_allocation`
+  - `ma6_cap_cumulative_refunds_and_credits`
+  - `ma6_apply_receivable_before_refund_or_credit`
+- Two early repository filenames have names that differ from the live history labels: customer/supplier foundation and inventory management. Their SQL contents must be compared to the corresponding live migration definitions before deciding whether they are equivalent.
+- The live history uses unique 14-digit version values, while repository files use date-plus-sequence names such as `20261212_000001_...`. This is a concrete local/remote migration mapping discrepancy, not merely a theoretical concern.
+
+**Do not replay the current directory as-is.** Recover the four missing migration definitions from an authoritative source (migration history or original reviewed SQL), compare the two early naming differences, and build a verified mapping of all 73 live versions to repository SQL before any reset/replay. Do not use `migration repair`, squash, rename, or production migration writes to conceal the discrepancy.

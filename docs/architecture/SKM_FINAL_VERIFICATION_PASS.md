@@ -157,3 +157,9 @@ The repository inspection identified prerequisites that must be resolved before 
 **Safety hold:** do not run a full local migration replay, rename historical migrations, reset a database, or add a CI migration job until the migration-version mapping is reconciled with live history. Production remains untouched. The test environment is planned but not yet operational; no authenticated negative integration tests have been executed.
 
 Next technical gate: inspect the live migration history and validate the repository filename/version mapping against the selected Supabase CLI version, then establish the disposable local database/Auth harness.
+
+### Live migration-history comparison
+
+A read-only Supabase migration-history query was completed after the initial setup note. The live project reports **73** migration-history entries while the repository contains **69** migration SQL files. Four live entries have no matching repository SQL file: `ma6_customer_ledger_refund_adjustment`, `ma6_credit_note_receivable_allocation`, `ma6_cap_cumulative_refunds_and_credits` and `ma6_apply_receivable_before_refund_or_credit`. Two early migration filenames also differ from their live history labels and need SQL equivalence checks. The live version values are 14-digit timestamps, whereas repository filenames use an eight-digit date plus a separate sequence component.
+
+This is now a confirmed migration-source gap. A clean replay from the current repository cannot be certified. Recover and review the four missing SQL definitions, compare the early mismatches, and map all 73 live versions to source files before any local reset/replay or CI migration job. No production migration history or schema was changed during this check.
